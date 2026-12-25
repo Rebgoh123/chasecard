@@ -14,11 +14,21 @@ const googleConfig = {
   apiKey: import.meta.env.PUBLIC_GOOGLE_API_KEY || '',
   appId: import.meta.env.PUBLIC_GOOGLE_APP_ID || '',
 };
+// The only services this page may load from or talk to. Google's sign-in and file picker add their own styles.
+const policy = [
+  "default-src 'none'", "base-uri 'none'", "form-action 'none'",
+  "script-src 'self' https://accounts.google.com/gsi/client https://apis.google.com",
+  "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
+  "img-src 'self' blob: https://assets.tcgdex.net",
+  "connect-src blob: https://sheets.googleapis.com https://www.googleapis.com https://openidconnect.googleapis.com https://accounts.google.com/gsi/ https://api.tcgdex.net https://assets.tcgdex.net https://api.frankfurter.dev",
+  "frame-src https://accounts.google.com https://docs.google.com",
+].join('; ');
 ---
 <!doctype html>
 <html lang="en-SG">
   <head>
     <meta charset="utf-8" />
+    {import.meta.env.PROD && <meta http-equiv="content-security-policy" content={policy} />}
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#ffffff" />
     <meta name="description" content="Track your trading cards, what they cost and what they are worth, in your own private Google Sheet." />

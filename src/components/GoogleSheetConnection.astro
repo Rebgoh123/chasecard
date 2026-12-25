@@ -19,6 +19,7 @@ import Icon from './Icon.astro';
   <div id="sheet-connection-panel" class="cc-sheet-details" hidden>
     <h2 id="google-heading">Manage Google Sheet</h2>
     <p id="google-status" class="field-help" role="status">Connect your Google Sheet to keep your collection, costs and sales together.</p>
+    <p id="google-access" class="field-help" hidden>This browser no longer has access. Your Google account still lists the permission. You can <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener noreferrer">remove it in your Google account</a>, but photos you added may then no longer show in ChaseCard. They stay in your Drive.</p>
     <p id="google-session-status" class="field-help" role="status" hidden>This browser could not remember the Google connection for this tab. Refreshing may require reconnecting.</p>
     <p class="field-help">Cards from a connected Sheet stay in that Sheet. ChaseCard does not keep a copy on this device. <a class="privacy-link" href={`${import.meta.env.BASE_URL}privacy/`} target="_blank" rel="noopener noreferrer" aria-label="Privacy & data (opens in a new tab)">Privacy &amp; data</a></p>
     <div id="sheet-setup" hidden>

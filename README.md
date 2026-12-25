@@ -17,7 +17,7 @@ Track your trading cards, what they cost and what they are worth, saved to your 
 1. Choose **Connect Google Sheet** and create a private Sheet.
 2. Choose **Add card** and enter what it cost.
    Already have a list in Google Sheets? Use **Sheet → Manage connection → Copy cards from another Sheet**.
-3. Use **Mark sold** when a card sells.
+3. Use **Mark sold** when a card sells. It asks only for the sale details and notes.
 
 You can also use it without Google. Cards are then saved only in that browser.
 

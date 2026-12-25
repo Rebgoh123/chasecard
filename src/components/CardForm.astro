@@ -17,7 +17,8 @@ const amount = { type: 'text', inputmode: 'decimal', placeholder: '0.00', autoco
       <input id="photo-file" type="file" accept="image/*" hidden /><input id="photo-camera" type="file" accept="image/*" capture="environment" hidden />
     </div>
     <div id="linked-card" class="cc-linked" hidden><span id="linked-text"></span><button id="unlink-card" class="cc-text-button" type="button">Remove link</button></div>
-    <div class="cc-fields">
+    <p id="selling-card" class="cc-selling-card" hidden><strong></strong><span></span></p>
+    <div id="main-fields" class="cc-fields">
       <div class="cc-wide"><label for="f-name">Card / item</label><input id="f-name" maxlength="160" autocomplete="off" /></div>
       <div><label for="f-quantity">Quantity</label><input id="f-quantity" type="number" min="1" max="9999" step="1" inputmode="numeric" /></div>
       <div><label for="f-set">Set</label><input id="f-set" maxlength="120" autocomplete="off" /></div>
@@ -27,7 +28,7 @@ const amount = { type: 'text', inputmode: 'decimal', placeholder: '0.00', autoco
       <div><label for="f-grader">Graded by</label><select id="f-grader"><option value="">Not graded</option>{GRADERS.map(grader => <option>{grader}</option>)}</select></div>
       <div id="grade-field"><label for="f-grade">Grade</label><input id="f-grade" maxlength="20" placeholder="e.g. 10" autocomplete="off" /></div>
     </div>
-    <fieldset class="cc-fieldset"><legend>What it cost (S$)</legend>
+    <fieldset id="cost-fields" class="cc-fieldset"><legend>What it cost (S$)</legend>
       <div class="cc-fields">
         <div><label for="f-purchase">Purchase</label><input id="f-purchase" {...amount} /></div>
         <div><label for="f-grading">Grading</label><input id="f-grading" {...amount} /></div>

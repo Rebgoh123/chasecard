@@ -11,6 +11,7 @@ const canonical = Astro.site ? new URL(`${base}privacy/`, Astro.site).href : nul
     <meta name="description" content="How ChaseCard reads, saves and handles your data." />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
+    {import.meta.env.PROD && <meta http-equiv="content-security-policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'" />}
     <title>Privacy &amp; data | ChaseCard</title>
     {canonical && <link rel="canonical" href={canonical} />}
     <link rel="icon" type="image/svg+xml" href={`${base}icon.svg`} />
@@ -40,7 +41,8 @@ const canonical = Astro.site ? new URL(`${base}privacy/`, Astro.site).href : nul
           <ul>
             <li>If you use ChaseCard without a Sheet, your cards are saved only in this browser. Clearing browser data or losing the device removes them, and anyone using the same browser profile can see them.</li>
             <li>With a Sheet connected, your cards stay in memory while the page is open. The Sheet's name and ID and your Google account ID are remembered so it can be reopened.</li>
-            <li>A short-lived Google access token is kept in this tab's session storage for up to one hour, so a refresh keeps you connected. It may be renewed while you are using the page. Disconnect removes it.</li>
+            <li>A short-lived Google access token is kept in this tab's session storage for up to one hour, so a refresh keeps you connected. It may be renewed while you are using the page. Disconnect removes it from this browser.</li>
+            <li>Disconnect does not cancel the permission in your Google account. You can <a href="https://myaccount.google.com/connections">remove it there</a>. Photos you added may then no longer show in ChaseCard, but they stay in your Drive.</li>
           </ul>
           <h2>Other services</h2>
           <ul>

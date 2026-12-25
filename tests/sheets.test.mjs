@@ -159,3 +159,17 @@ test('a save takes three trips to Google, and still checks sharing before writin
   google.fetch = async (href, options) => href.includes('values:batchGet') && href.includes('Settings') ? new Response('{}', { status: 400 }) : missing(href, options);
   await assert.rejects(sheets.load(opened.id), { code: 'schema' });
 });
+
+test('changes several cards in one save, including a delete and a retry', async () => {
+  const { google, sheets, book } = await setup();
+  const list = ['A', 'B', 'C', 'D'].map(name => card({ name }));
+  const start = await sheets.save(book.id, list.map(item => ({ base: null, card: item })));
+  const [a, b, c] = start.cards, changes = [{ base: a, card: { ...a, value: 100 } }, { base: b, card: null }, { base: c, card: { ...c, name: 'C2' } }, { base: null, card: card({ name: 'E' }) }];
+  const saved = await sheets.save(book.id, changes);
+  assert.deepEqual(names(saved), ['A', 'C2', 'D', 'E']);
+  assert.equal(saved.cards[0].value, 100);
+  assert.equal(saved.history.at(-1).held, 4);
+  const writes = google.writes;
+  assert.deepEqual(names(await sheets.save(book.id, changes)), ['A', 'C2', 'D', 'E']);
+  assert.equal(google.writes, writes);
+});

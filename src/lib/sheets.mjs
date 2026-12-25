@@ -120,33 +120,37 @@ export function planChanges(workbook, changes, date) {
   changes = changes.filter(change => !('refund' in change));
   const sheetId = workbook.tabs.Cards, updates = [], added = [], deleted = [];
   let cards = [...workbook.cards];
+  // Where each card is in the list, so changing thousands at once stays quick.
+  const places = new Map(cards.map((card, index) => [card.id, index])), find = id => cards[places.get(id)];
   const conflict = name => new SheetsError(`“${name}” changed in the Sheet or on another device. Refresh your cards and try again.`, 'conflict');
   for (const { base, card } of changes) {
     if (card) {
       const errors = validateCard(card);
       if (errors.length) throw new SheetsError(errors.join(' '), 'validation');
     }
-    const id = base?.id || card.id, current = cards.find(item => item.id === id);
+    const id = base?.id || card.id, current = find(id);
     if (!current) {
       // Already deleted by an earlier attempt whose reply was lost.
       if (!card) continue;
       // A row typed in the Sheet gets its permanent ID on first save, so a retry finds it there.
-      if (cards.some(item => item.id === card.id && sameCard(item, card))) continue;
+      if (find(card.id) && sameCard(find(card.id), card)) continue;
       if (base) throw conflict(base.name);
       if (!uuidPattern.test(card.id)) throw new SheetsError('Invalid card record.', 'validation');
-      added.push(cardRow(card)); cards.push(card);
+      added.push(cardRow(card)); places.set(card.id, cards.push(card) - 1);
       continue;
     }
     if (card && current.id === card.id && sameCard(current, card)) continue;
     if (!base || !sameCard(current, base)) throw conflict(current.name);
     const index = workbook.rows.get(id);
-    if (!card) { deleted.push(index); cards = cards.filter(item => item !== current); continue; }
+    if (!card) { deleted.push(index); cards[places.get(id)] = null; places.delete(id); continue; }
     if (!uuidPattern.test(card.id)) throw new SheetsError('Invalid card record.', 'validation');
     updates.push(writeRow(sheetId, cardRow(card), index));
-    cards = cards.map(item => item === current ? card : item);
+    const place = places.get(id);
+    cards[place] = card; places.delete(id); places.set(card.id, place);
   }
   if (workbook.rowCount + added.length >= MAX_ROWS) throw new SheetsError('This Sheet is full. Start a new one.', 'limit');
   if (!updates.length && !added.length && !deleted.length) return refundRequests;
+  cards = cards.filter(Boolean);
   const today = snapshot(cards, date);
   return [
     ...updates,

@@ -81,15 +81,23 @@ function forgetPhotos() { for (const url of photos.values()) if (url) URL.revoke
 function photoUrl(image) {
   if (!photos.has(image) && sheets) {
     photos.set(image, '');
-    sheets.photo(image).then(blob => { if (photos.get(image) === '') { photos.set(image, URL.createObjectURL(blob)); render(); } }, () => { /* The placeholder stays. */ });
+    sheets.photo(image).then(blob => { if (photos.get(image) === '') { photos.set(image, URL.createObjectURL(blob)); showLoaded(image); } }, () => { /* The placeholder stays. */ });
   }
   return photos.get(image) || '';
 }
-function showPicture(element, image, sizes) {
-  const own = isPhoto(image), url = own ? photoUrl(image) : image && `${image}/low.webp`;
+// Only the places showing this photo are updated, so the list is not redrawn for each one.
+function showLoaded(image) {
+  for (const art of $('card-list').querySelectorAll(`[data-photo="${image}"]`)) showPicture(art.querySelector('img'), image);
+  if (editing?.photo?.image === image) updateForm();
+}
+// Photos are full size and never kept on the device, so each is fetched only once its card is about to be seen.
+const nearby = new IntersectionObserver(seen => { for (const { target, isIntersecting } of seen) if (isIntersecting) { nearby.unobserve(target); photoUrl(target.dataset.photo); } }, { rootMargin: '300px' });
+function showPicture(element, image, sizes, later = false) {
+  const own = isPhoto(image), url = own ? (later ? photos.get(image) : photoUrl(image)) : image && `${image}/low.webp`;
   element.hidden = !url; element.onerror = () => { element.hidden = true; };
   if (!url) { element.removeAttribute('srcset'); element.removeAttribute('src'); return; }
-  if (own) element.removeAttribute('srcset'); else { element.sizes = sizes; element.srcset = `${image}/low.webp 245w, ${image}/high.webp 600w`; }
+  // An own photo is already downloaded by now, so there is nothing left to put off.
+  if (own) { element.loading = 'eager'; element.removeAttribute('srcset'); } else { element.sizes = sizes; element.srcset = `${image}/low.webp 245w, ${image}/high.webp 600w`; }
   if (element.getAttribute('src') !== url) element.src = url;
 }
 
@@ -110,7 +118,8 @@ function cardTile(card) {
   const item = $('card-row').content.firstElementChild.cloneNode(true), sold = isSold(card), pending = isPending(card), gain = profit(card), rate = roi(card);
   const find = selector => item.querySelector(selector), art = find('.cc-art'), image = find('img'), grade = find('.cc-grade'), tag = find('.cc-status-tag');
   art.dataset.tint = tint(card.name);
-  showPicture(image, card.image, '(max-width:560px) 30vw, 150px');
+  showPicture(image, card.image, '(max-width:560px) 30vw, 150px', true);
+  if (isPhoto(card.image)) { art.dataset.photo = card.image; if (!photos.get(card.image)) nearby.observe(art); }
   grade.textContent = gradeLabel(card); grade.hidden = !isGraded(card); grade.dataset.grade = Number(card.grade) === 10 ? 'top' : '';
   tag.textContent = card.status; tag.hidden = card.status === 'Holding'; tag.dataset.status = card.status;
   find('.cc-card-name').textContent = card.name;
@@ -132,8 +141,9 @@ function cardTile(card) {
 function renderCards() {
   const all = cards(), found = filterCards(all, { query: $('filter-query').value, status, sort: $('filter-sort').value });
   const total = summarize(all, refunds());
-  renderStats(total); renderReports(total);
+  renderStats(total); if (!$('reports-panel').hidden) renderReports(total);
   $('card-count').textContent = total.held; $('card-count').hidden = !total.held; $('card-count').title = `${plural(total.held, 'card')} held`;
+  nearby.disconnect();
   $('card-list').replaceChildren(...found.slice(0, shown).map(cardTile));
   $('list-tools').hidden = !all.length; for (const part of document.querySelectorAll('#hero-figures p')) part.hidden = !all.length;
   $('list-summary').textContent = entries(found.length);
@@ -182,13 +192,18 @@ function renderReports(total) {
   renderRefunds();
   const records = history();
   $('chart-empty').hidden = records.length > 1; $('chart').hidden = $('chart-legend').hidden = records.length < 2; $('history-details').hidden = !records.length;
-  $('history-rows').replaceChildren(...[...records].reverse().map(entry => {
+  renderHistory();
+  if (records.length > 1) drawChart($('chart'), records);
+}
+// One row a day adds up, so the table is only built while it is open.
+function renderHistory() {
+  $('history-rows').replaceChildren(...($('history-details').open ? [...history()].reverse() : []).map(entry => {
     const row = document.createElement('tr');
     row.append(...[entry.date, entry.held, money(entry.cost), money(entry.value), signedMoney(entry.value - entry.cost)].map(value => Object.assign(document.createElement('td'), { textContent: value })));
     return row;
   }));
-  if (records.length > 1 && !$('reports-panel').hidden) drawChart($('chart'), records);
 }
+$('history-details').addEventListener('toggle', renderHistory);
 function renderRefunds() {
   const list = [...refunds()].sort((a, b) => b.date.localeCompare(a.date));
   $('refund-list').replaceChildren(...list.map(refund => {
@@ -225,14 +240,18 @@ const LABELS = { purchase: 'Purchase', grading: 'Grading', other: 'Other costs',
 
 function openForm(card = null, selling = false) {
   const source = card || normalizeCard({ name: 'new', boughtOn: today() });
-  editing = { base: card, id: /^[a-f0-9-]{36}$/i.test(card?.id || '') ? card.id : crypto.randomUUID(), linked: { cardId: source.cardId, image: isPhoto(source.image) ? '' : source.image }, photo: isPhoto(source.image) ? { image: source.image } : null, photoNote: '', source: source.valueSource, valuedOn: source.valuedOn, valueText: '', details: null, token: 0 };
+  editing = { base: card, id: /^[a-f0-9-]{36}$/i.test(card?.id || '') ? card.id : crypto.randomUUID(), linked: { cardId: source.cardId, image: isPhoto(source.image) ? '' : source.image }, photo: isPhoto(source.image) ? { image: source.image } : null, photoNote: '', source: source.valueSource, valuedOn: source.valuedOn, valueText: '', details: null, token: 0, selling };
   for (const key of TEXTS) $(`f-${key}`).value = source[key];
   for (const key of AMOUNTS) $(`f-${key}`).value = ['value', 'sold'].includes(key) || source[key] ? fromCents(source[key]) : '';
   if (!card) $('f-name').value = '';
   if (selling) { $('f-status').value = 'Sold'; $('f-soldOn').value ||= today(); }
   editing.valueText = $('f-value').value;
   $('card-heading').textContent = selling ? 'Mark as sold' : card ? 'Edit card' : 'Add card';
-  $('card-search').value = ''; $('search-results').replaceChildren(); $('form-error').hidden = true; $('lookup').hidden = $('photo-field').hidden = selling;
+  $('card-search').value = ''; $('search-results').replaceChildren(); $('form-error').hidden = true; 
+  // Marking a card sold only asks about the sale. Everything else is kept as it is.
+  for (const id of ['lookup', 'photo-field', 'main-fields', 'cost-fields']) $(id).hidden = selling;
+  $('selling-card').hidden = !selling;
+  if (selling) { const [name, detail] = $('selling-card').children; name.textContent = card.name; detail.textContent = [gradeLabel(card), card.quantity > 1 ? `All ${card.quantity} copies` : '', `Cost ${money(totalCost(card))}`].filter(Boolean).join(' · '); }
   $('search-status').textContent = 'Fills in the picture, set and number. English cards only; type anything else in below.';
   updateForm(); $('card-dialog').showModal(); if (!selling) void setNames();
   $(selling ? 'f-sold' : card ? 'f-name' : 'card-search').focus();
@@ -262,13 +281,14 @@ function updateForm() {
   $('sold-label').textContent = pending ? 'Agreed price' : 'Sold price'; $('profit-label').textContent = pending ? 'Expected profit' : 'Profit';
   $('pending-help').hidden = !pending; $('f-soldOn').parentElement.hidden = pending;
   $('quantity-help').hidden = !(Number($('f-quantity').value) > 1);
+  $('quantity-help').textContent = editing.selling ? 'Enter the total for all copies. To sell only some, close this, click the card and reduce its quantity and costs, then add the sold copies as their own entry.' : 'Enter totals for all copies. To sell only some, reduce the quantity and costs here, then add the sold copies as their own entry.';
   $('form-total').textContent = money(totalCost(preview));
   const gain = profit(preview), rate = roi(preview);
   $('form-profit').textContent = !sold || gain === null ? '—' : `${signedMoney(gain)}${rate === null ? '' : ` (${percent(rate)})`}`;
   $('use-market').hidden = !linked || graded;
   $('value-help').textContent = graded ? 'Market prices are for ungraded cards, so enter your own estimate for this grade.'
     : editing.priceNote || (linked ? 'Use the market price to keep this updated, or type your own estimate.' : 'Type your own estimate, or find the card above to use its market price.');
-  $('linked-card').hidden = !linked;
+  $('linked-card').hidden = !linked || editing.selling;
   const picture = $('photo-image');
   if (editing.photo?.url) { picture.removeAttribute('srcset'); picture.src = editing.photo.url; picture.hidden = false; }
   else showPicture(picture, editing.photo?.image || editing.linked.image, '64px');
@@ -479,7 +499,8 @@ $('update-prices').addEventListener('click', () => working(async () => {
   const list = cards().filter(refreshable), rates = await getRates(), ids = [...new Set(list.map(card => card.cardId))], details = new Map();
   let failed = 0;
   const queue = [...ids];
-  await Promise.all(Array.from({ length: 5 }, async () => { for (let id; (id = queue.shift());) { try { details.set(id, await getCard(id)); } catch { failed++; } } }));
+  await Promise.all(Array.from({ length: 5 }, async () => { for (let id; (id = queue.shift());) { try { details.set(id, await getCard(id)); } catch { failed++; } const done = details.size + failed; if (ids.length > 20 && done % 10 === 0) feedback(`Checking prices: ${done} of ${ids.length}…`); } }));
+  feedback('');
   if (!details.size) throw new Error('Card prices could not be reached. Your saved values are unchanged.');
   const changes = [];
   let missing = 0;
@@ -546,7 +567,7 @@ function forgetSheet() { forgetPhotos(); user = null; device = { ...device, acco
 function useWorkbook(next) {
   workbook = next; device = { ...device, accountId: user.id, workbookId: next.id, workbookName: next.name }; persist();
   $('connected-sheet-name').textContent = next.name; $('open-sheet').href = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(next.id)}/edit`;
-  $('google-status').textContent = `Connected as ${user.email}`; $('sheet-setup').hidden = true;
+  $('google-status').textContent = `Connected as ${user.email}`; $('sheet-setup').hidden = $('google-access').hidden = true;
 }
 function finishConnection(next) { useWorkbook(next); openPanel(false); unfolded = false; }
 // Once a Sheet is connected its controls fold away behind the button beside the name.
@@ -631,7 +652,7 @@ $('sheet-fold').addEventListener('click', () => { unfolded = !unfolded; if (!unf
 $('sheet-connection-toggle').addEventListener('click', () => openPanel($('sheet-connection-panel').hidden));
 $('disconnect-google').addEventListener('click', () => {
   if (!window.confirm('Disconnect this Sheet from this browser? Your cards stay in the Sheet.')) return;
-  dropConnection(); workbook = null; forgetSheet(); feedback(''); $('google-status').textContent = 'Disconnected. Your Sheet is unchanged.'; render();
+  dropConnection(); workbook = null; forgetSheet(); feedback(''); $('google-status').textContent = 'Disconnected. Your Sheet is unchanged.'; $('google-access').hidden = false; openPanel(true); render();
 });
 $('change-sheet').addEventListener('click', () => working(showSetup));
 $('refresh-sheet').addEventListener('click', () => working(async () => { const run = epoch, next = await sheets.load(workbook.id); if (run === epoch) useWorkbook(next); }));

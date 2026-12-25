@@ -324,3 +324,5 @@ body { margin:0; }
 .card-app .cc-fold[data-live=true] .cc-fold-dot { background:var(--cc-paid-text); }
 .card-app .cc-feedback { display:flex; align-items:center; justify-content:space-between; gap:8px; padding-block:2px; padding-right:4px; }
 .card-app .cc-feedback button { display:grid; place-items:center; flex-shrink:0; width:44px; height:44px; padding:0; border:0; background:transparent; }
+.card-app .cc-selling-card strong,.card-app .cc-selling-card span { display:block; }
+.card-app .cc-selling-card span { color:var(--cc-muted); font-size:13px; }
