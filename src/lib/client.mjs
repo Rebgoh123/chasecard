@@ -14,7 +14,7 @@ const PAGE = 50;
 let device = loadDevice();
 let sheets = null, workbook = null, user = null, tokenClient = null, epoch = 0, busy = false, expiryTimer;
 let googleUnavailable = false, googleLoadFailed = false, checking = false;
-let shown = PAGE, status = 'All';
+let shown = PAGE, status = 'Holding';
 // The card open in the form: `base` is the saved version being edited, `linked` holds its TCGdex details, `photo` the person's own picture.
 let editing = null, deleting = null, sharing = null;
 
@@ -351,7 +351,7 @@ $('card-form').addEventListener('submit', async event => {
     }
     if (photo) card.image = photo.image;
     await commit([{ base, card }]);
-  }, dialogError('form-error'))) { $('card-dialog').close(); feedback(`Saved ${card.name}.`); }
+  }, dialogError('form-error'))) { $('card-dialog').close(); feedback(`Saved ${card.name}.${['All', card.status].includes(status) ? '' : ` It is under ${isPending(card) ? 'Pending' : card.status}.`}`); }
 });
 
 /* ---------- Photos ---------- */
