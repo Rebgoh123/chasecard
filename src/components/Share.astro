@@ -1,0 +1,25 @@
+---
+import Icon from './Icon.astro';
+import { MAX_TEMPLATE, MESSAGE_FIELDS } from '../lib/message.mjs';
+---
+<dialog id="camera-dialog" class="cc-dialog" aria-labelledby="camera-heading">
+  <div class="cc-title-row"><h2 id="camera-heading">Take a photo</h2><button class="cc-text-button cc-icon-only" type="button" data-close aria-label="Close"><Icon name="close" /></button></div>
+  <video id="camera-video" class="cc-camera" autoplay playsinline muted></video>
+  <p id="camera-status" class="field-help" role="status"></p>
+  <div class="sheet-actions"><button class="cc-button" type="button" data-close>Cancel</button><button id="camera-capture" class="cc-button cc-primary" type="button"><Icon name="camera" />Take photo</button></div>
+</dialog>
+<dialog id="share-dialog" class="cc-dialog cc-share-dialog" aria-labelledby="share-heading">
+  <div class="cc-title-row"><h2 id="share-heading">Send on WhatsApp</h2><button class="cc-text-button cc-icon-only" type="button" data-close aria-label="Close"><Icon name="close" /></button></div>
+  <div class="cc-share-body"><img id="share-image" alt="" hidden />
+    <div><label for="share-message">Message</label><textarea id="share-message" rows="9"></textarea><p id="share-help" class="field-help"></p></div>
+  </div>
+  <details id="share-template" class="cc-more"><summary>Change my usual message</summary>
+    <label for="template-text">Used for every card</label><textarea id="template-text" rows="8" maxlength={MAX_TEMPLATE}></textarea>
+    <p class="field-help">Tap a detail to add it. Lines with nothing to show are left out.</p>
+    <div class="cc-chips">{Object.entries(MESSAGE_FIELDS).map(([key, field]) => <button type="button" data-field={key}>{field.label}</button>)}</div>
+    <div class="cc-template-actions"><button id="reset-template" class="cc-text-button" type="button">Use the original</button><button id="save-template" class="cc-button" type="button">Save message</button></div>
+  </details>
+  <div id="share-error" class="notice" role="alert" hidden><span></span><button class="cc-text-button" type="button" data-reconnect hidden>Reconnect Google</button></div>
+  <p id="share-status" class="field-help" role="status"></p>
+  <div class="sheet-actions"><button id="share-copy" class="cc-button" type="button">Copy message</button><button id="share-native" class="cc-button" type="button" hidden>Share…</button><button id="share-whatsapp" class="cc-button cc-primary" type="button"><Icon name="send" />Open WhatsApp</button></div>
+</dialog>

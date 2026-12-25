@@ -1,0 +1,55 @@
+---
+import Icon from '../components/Icon.astro';
+import GoogleSheetConnection from '../components/GoogleSheetConnection.astro';
+import Collection from '../components/Collection.astro';
+import CardForm from '../components/CardForm.astro';
+import Share from '../components/Share.astro';
+import Migrate from '../components/Migrate.astro';
+import Reports from '../components/Reports.astro';
+import '../styles/app.css';
+const base = import.meta.env.BASE_URL;
+const canonical = Astro.site ? new URL(base, Astro.site).href : null;
+const googleConfig = {
+  clientId: import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '',
+  apiKey: import.meta.env.PUBLIC_GOOGLE_API_KEY || '',
+  appId: import.meta.env.PUBLIC_GOOGLE_APP_ID || '',
+};
+---
+<!doctype html>
+<html lang="en-SG">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="description" content="Track your trading cards, what they cost and what they are worth, in your own private Google Sheet." />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <title>ChaseCard</title>
+    {canonical && <link rel="canonical" href={canonical} />}
+    <link rel="icon" type="image/svg+xml" href={`${base}icon.svg`} />
+  </head>
+  <body class="card-app">
+    <a class="skip" href="#main">Skip to cards</a>
+    <div class="cc-shell">
+      <header class="cc-header"><div class="cc-brand">ChaseCard<span>YOUR SHEET. YOUR CARDS.</span></div></header>
+      <GoogleSheetConnection />
+      <nav class="cc-tabs" role="tablist" aria-label="ChaseCard">
+        <button id="collection-tab" class="cc-tab" type="button" role="tab" aria-controls="collection-panel" aria-selected="true"><Icon name="cards" />My cards<span id="card-count" class="cc-tab-count" hidden></span></button>
+        <button id="reports-tab" class="cc-tab" type="button" role="tab" aria-controls="reports-panel" aria-selected="false" tabindex="-1"><Icon name="reports" />Summary</button>
+      </nav>
+      <main id="main" class="cc-main">
+        <noscript><p class="notice">Enable JavaScript to use ChaseCard.</p></noscript>
+        <script id="google-config" type="application/json" is:inline set:html={JSON.stringify(googleConfig).replaceAll('<', '\\u003c')} />
+        <p id="google-error" class="notice" role="alert" tabindex="-1" hidden></p>
+        <p id="sheet-warning" class="notice" role="status" hidden></p>
+        <div id="move-cards" class="notice cc-move" hidden><span id="move-text"></span><button id="move-button" class="cc-button" type="button">Move to Sheet</button></div>
+        <div id="app" hidden><Collection /><Reports /></div>
+        <CardForm />
+        <Share />
+        <Migrate />
+      </main>
+      <footer class="cc-site-footer"><p>Not affiliated with Nintendo, Creatures, GAME FREAK or The Pokémon Company.</p><a class="privacy-link" href={`${base}privacy/`} target="_blank" rel="noopener noreferrer" aria-label="Privacy & data (opens in a new tab)">Privacy &amp; data</a></footer>
+    </div>
+    <script>import '../lib/client.mjs';</script>
+  </body>
+</html>

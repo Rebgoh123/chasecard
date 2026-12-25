@@ -1,0 +1,49 @@
+# ChaseCard
+
+Track your trading cards, what they cost and what they are worth, saved to your own private Google Sheet. No website account or backend.
+
+## What it does
+
+- **Costs:** purchase, grading and other costs for each card, with a running total.
+- **Value:** market prices in S$ for ungraded cards, or your own estimate for graded ones.
+- **Sales:** sold price, selling fees, realized profit and ROI.
+- **Summary:** current investment, holding cost and value, sales, pending sales, and WN refunds / cashback.
+- **Photos:** take or choose a photo for any card, kept in your own Google Drive.
+- **WhatsApp:** send a card's details and picture with your own message.
+- **History:** a chart of your collection's value against what it cost.
+
+## Get started
+
+1. Choose **Connect Google Sheet** and create a private Sheet.
+2. Choose **Add card** and enter what it cost.
+   Already have a list in Google Sheets? Use **Manage connection → Copy cards from another Sheet**.
+3. Use **Mark sold** when a card sells.
+
+You can also use it without Google. Cards are then saved only in that browser.
+
+## Good to know
+
+- Current investment is everything spent on cards, minus sales after fees, minus refunds and cashback.
+- A pending sale is sold but not paid for. It counts as held, at the agreed price, until you mark it sold.
+- Amounts are in SGD and cover every copy in an entry.
+- Market prices come from [TCGdex](https://tcgdex.dev) and are for ungraded, near mint cards. Select **Update market prices** to refresh them. Graded cards need your own estimate.
+- Card search covers English cards. Type in anything else by hand.
+- You can edit, sort, add or delete rows in the Sheet. Keep the column headings and tabs as they are.
+
+## Run it
+
+Requires Node.js 24+.
+
+```sh
+npm ci
+cp .env.example .env
+npm run dev
+```
+
+Run `npm test` and `npm run build` to check changes. See [Run and host your own copy](docs/self-hosting.md) for Google setup and hosting.
+
+## Source guide
+
+`src/components/` holds the screens and `src/lib/client.mjs` connects them. In `src/lib/`: `cards.mjs` has the cost and profit rules, `prices.mjs` finds cards and prices, `sheets.mjs` reads and saves the Sheet and photos, `migrate.mjs` reads an older Sheet, `message.mjs` writes the WhatsApp message, `photos.mjs` prepares pictures, `google.mjs` handles sign-in, `storage.mjs` handles this browser's storage and `chart.mjs` draws the chart.
+
+Not affiliated with Nintendo, Creatures, GAME FREAK or The Pokémon Company. [MIT license](LICENSE)

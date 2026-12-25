@@ -1,0 +1,40 @@
+---
+import Icon from './Icon.astro';
+---
+<section id="reports-panel" class="cc-panel" role="tabpanel" aria-labelledby="reports-tab" hidden>
+  <div class="cc-title-row"><h1>Summary</h1></div>
+  <p id="summary-locked" class="field-help" hidden>Reconnect your Sheet to see your summary.</p>
+  <div id="summary-content">
+  <dl class="cc-stats cc-headline">
+    <div><dt>Current investment</dt><dd id="sum-investment"></dd><small>Spent, minus sales and refunds</small></div>
+    <div><dt>Estimated holding value</dt><dd id="sum-value"></dd><small id="sum-value-note"></small></div>
+    <div><dt>Unrealized gain</dt><dd id="sum-gain"></dd><small id="sum-gain-note"></small></div>
+    <div><dt>Realized profit</dt><dd id="sum-realized"></dd><small id="sum-realized-note"></small></div>
+  </dl>
+  <div class="cc-groups">
+    <table class="cc-table"><caption>Holding</caption><tbody id="summary-held"></tbody></table>
+    <table class="cc-table"><caption>Sold</caption><tbody id="summary-sold"></tbody></table>
+  </div>
+  <section class="cc-section" aria-labelledby="chart-heading">
+    <div class="cc-chart-head"><h2 id="chart-heading">Collection value over time</h2><div id="chart-legend" class="cc-legend"><span><i class="cc-key-value"></i>Est. value</span><span><i class="cc-key-cost"></i>What those cards cost</span></div></div>
+    <p id="chart-empty" class="field-help">The chart starts once ChaseCard has recorded your value on two different days. It records it whenever you save a card or update prices.</p>
+    <div id="chart" class="cc-chart" hidden></div>
+    <details id="history-details" class="cc-notes" hidden><summary>Show as a table</summary><table class="cc-table"><thead><tr><th scope="col">Date</th><th scope="col">Cards</th><th scope="col">Cost</th><th scope="col">Est. value</th><th scope="col">Gain</th></tr></thead><tbody id="history-rows"></tbody></table></details>
+  </section>
+  <div class="cc-section">
+  <details id="refunds" class="cc-more"><summary>WN refunds / cashback<strong id="refund-total"></strong></summary>
+    <p class="field-help">Money you got back. It lowers your current investment, and is not counted as card profit.</p>
+    <form id="refund-form" class="cc-refund-form" novalidate>
+      <div><label for="r-amount">Amount (S$)</label><input id="r-amount" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off" data-edit /></div>
+      <div><label for="r-date">Date</label><input id="r-date" type="date" data-edit /></div>
+      <div class="cc-refund-note"><label for="r-note">Note</label><input id="r-note" maxlength="200" autocomplete="off" data-edit /></div>
+      <button class="cc-button" type="submit" data-edit><Icon name="plus" />Add</button>
+    </form>
+    <div id="refund-error" class="notice" role="alert" hidden><span></span><button class="cc-text-button" type="button" data-reconnect hidden>Reconnect Google</button></div>
+    <ul id="refund-list" class="cc-list cc-refund-list"></ul>
+    <template id="refund-row"><li><div><strong></strong><small></small></div><button class="cc-text-button cc-icon-only cc-danger-text" type="button" data-edit><Icon name="trash" /></button></li></template>
+  </details>
+  <details class="cc-more"><summary>Cost breakdown<strong id="cost-total"></strong></summary><table class="cc-table"><tbody id="cost-rows"></tbody></table></details>
+  </div>
+  </div>
+</section>

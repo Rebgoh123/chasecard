@@ -1,0 +1,12 @@
+---
+import Icon from './Icon.astro';
+---
+<dialog id="migrate-dialog" class="cc-dialog cc-migrate-dialog" aria-labelledby="migrate-heading">
+  <div class="cc-title-row"><h2 id="migrate-heading">Copy cards from your old Sheet</h2><button class="cc-text-button cc-icon-only" type="button" data-close aria-label="Close"><Icon name="close" /></button></div>
+  <p id="migrate-summary"></p>
+  <p class="field-help">Your old Sheet is not changed. Untick anything you do not want.</p>
+  <ul id="migrate-list" class="cc-migrate-list"></ul>
+  <template id="migrate-row"><li><label><input type="checkbox" /><span><strong></strong><small></small><em></em></span><span class="cc-migrate-money"><b></b><small></small></span></label></li></template>
+  <div id="migrate-error" class="notice" role="alert" hidden><span></span><button class="cc-text-button" type="button" data-reconnect hidden>Reconnect Google</button></div>
+  <div class="sheet-actions cc-form-actions"><button class="cc-button" type="button" data-close>Cancel</button><button id="confirm-migrate" class="cc-button cc-primary" type="button">Copy cards</button></div>
+</dialog>

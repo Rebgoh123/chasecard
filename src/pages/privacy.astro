@@ -1,0 +1,56 @@
+---
+import '../styles/app.css';
+const base = import.meta.env.BASE_URL;
+const canonical = Astro.site ? new URL(`${base}privacy/`, Astro.site).href : null;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="How ChaseCard reads, saves and handles your data." />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <title>Privacy &amp; data | ChaseCard</title>
+    {canonical && <link rel="canonical" href={canonical} />}
+    <link rel="icon" type="image/svg+xml" href={`${base}icon.svg`} />
+  </head>
+  <body class="card-app">
+    <a class="skip" href="#main">Skip to privacy information</a>
+    <div class="cc-shell">
+      <header class="cc-header"><div class="cc-brand">ChaseCard</div><a class="cc-text-button" href={base}>Back to cards</a></header>
+      <main id="main" class="cc-main">
+        <article class="cc-panel privacy-content">
+          <h1>Privacy &amp; data</h1>
+          <p><strong>Your Google Sheet stores your cards. ChaseCard reads and saves them directly from your browser. It has no server that receives or stores your collection, costs or sales.</strong></p>
+          <h2>Google access</h2>
+          <ul>
+            <li>Google handles sign-in. ChaseCard uses your Google account ID and verified email to identify the connection. It never receives your password.</li>
+            <li>It uses <a href="https://developers.google.com/workspace/drive/api/guides/api-specific-auth">Google's per-file permission</a>, so it can only open files it created or that you choose, not your whole Drive.</li>
+            <li>If you copy cards from another Sheet, it reads the one you pick and does not change it.</li>
+            <li>It checks that the Sheet is shared only with individual people before loading or saving. Keep its General access Restricted.</li>
+          </ul>
+          <h2>Photos and messages</h2>
+          <ul>
+            <li>Photos you add are resized in your browser, without their location details, and saved in a “ChaseCard photos” folder in your own Google Drive. The camera is used only while the camera window is open.</li>
+            <li>Replacing or removing a photo, or deleting its card, leaves the file in that folder. Delete it in Google Drive if you no longer want it.</li>
+            <li>Nothing is sent to WhatsApp until you choose to open or share a message, and you choose who receives it. What you paid and your notes are not included.</li>
+          </ul>
+          <h2>What stays in your browser</h2>
+          <ul>
+            <li>If you use ChaseCard without a Sheet, your cards are saved only in this browser. Clearing browser data or losing the device removes them, and anyone using the same browser profile can see them.</li>
+            <li>With a Sheet connected, your cards stay in memory while the page is open. The Sheet's name and ID and your Google account ID are remembered so it can be reopened.</li>
+            <li>A short-lived Google access token is kept in this tab's session storage for up to one hour, so a refresh keeps you connected. It may be renewed while you are using the page. Disconnect removes it.</li>
+          </ul>
+          <h2>Other services</h2>
+          <ul>
+            <li><a href="https://tcgdex.dev">TCGdex</a> receives the card names you search for and the IDs of cards whose picture or price is loaded. It does not receive your costs, sales or Google details.</li>
+            <li><a href="https://frankfurter.dev">Frankfurter</a> supplies exchange rates and receives no card details.</li>
+            <li>These services, Google and the website host can see ordinary connection details such as your IP address.</li>
+          </ul>
+          <p>Market prices are estimates for ungraded copies, not offers or valuations.</p>
+        </article>
+      </main>
+    </div>
+  </body>
+</html>
