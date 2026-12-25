@@ -71,7 +71,8 @@ function dialogError(id) {
     box.querySelector('[data-reconnect]').hidden = error.code !== 'expired';
   };
 }
-function feedback(message) { $('feedback').textContent = message; $('feedback').hidden = !message; }
+function feedback(message) { $('feedback').hidden = !message; $('feedback-text').textContent = message; }
+$('feedback-close').addEventListener('click', () => { feedback(''); $('add-card').focus({ preventScroll: true }); });
 
 /* ---------- Pictures ---------- */
 // Photos already fetched from Drive, by their `drive:` reference: a local address, or '' while loading or if it failed.
@@ -101,7 +102,7 @@ function renderStats(total) {
   const ratio = total.valuedCost ? ` (${percent(total.unrealized / total.valuedCost)})` : '';
   $('stat-value').textContent = money(total.value);
   $('stat-gain').textContent = `${signedMoney(total.unrealized)}${ratio}`; $('stat-gain').hidden = !total.valuedCost; tone($('stat-gain'), total.unrealized);
-  $('stat-note').textContent = [`${plural(total.held, 'card')} held`, `${money(total.heldCost)} holding cost`, total.unvalued ? `${entries(total.unvalued)} without a value, not counted in the gain` : ''].filter(Boolean).join(' · ');
+  $('stat-cost').textContent = money(total.heldCost);
 }
 // A steady colour for cards without a picture, so each keeps its own look.
 const tint = name => [...name].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)) % 997, 7) % 6;
@@ -132,7 +133,7 @@ function renderCards() {
   const all = cards(), found = filterCards(all, { query: $('filter-query').value, status, sort: $('filter-sort').value });
   const total = summarize(all, refunds());
   renderStats(total); renderReports(total);
-  $('card-count').textContent = all.length; $('card-count').hidden = !all.length;
+  $('card-count').textContent = total.held; $('card-count').hidden = !total.held; $('card-count').title = `${plural(total.held, 'card')} held`;
   $('card-list').replaceChildren(...found.slice(0, shown).map(cardTile));
   $('list-tools').hidden = !all.length; for (const part of document.querySelectorAll('#hero-figures p')) part.hidden = !all.length;
   $('list-summary').textContent = entries(found.length);

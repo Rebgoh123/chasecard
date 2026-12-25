@@ -230,14 +230,15 @@ body { margin:0; }
 .card-app .cc-primary { font-weight:600; }
 .card-app .cc-panel { border-radius:14px; }
 .card-app #collection-panel { padding:4px 0 0; border:0; background:transparent; }
-.card-app .cc-hero { display:flex; align-items:start; justify-content:space-between; gap:20px; margin-bottom:26px; }
-.card-app .cc-hero-label { margin-top:14px; color:var(--cc-muted); font-size:12px; }
+.card-app .cc-hero { margin-bottom:26px; }
+.card-app .cc-hero-top { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+.card-app .cc-hero-label { margin-top:10px; color:var(--cc-muted); font-size:12px; }
 .card-app .cc-hero-value { display:flex; align-items:center; flex-wrap:wrap; gap:6px 14px; }
 .card-app .cc-hero-value strong { font-size:40px; font-weight:750; letter-spacing:-1.4px; line-height:1.2; font-variant-numeric:tabular-nums; }
 .card-app .cc-gain-pill { padding:4px 11px; border-radius:20px; background:var(--cc-surface); font-size:13px; font-weight:600; font-variant-numeric:tabular-nums; }
 .card-app .cc-gain-pill[data-tone=up] { background:var(--cc-paid-bg); }
 .card-app .cc-gain-pill[data-tone=down] { background:#fdeceb; }
-.card-app .cc-hero .field-help { margin-top:4px; }
+.card-app #hero-figures { display:flex; flex-wrap:wrap; gap:0 44px; }
 .card-app .cc-status-filters { background:var(--cc-surface); }
 .card-app .cc-status-filters button[aria-pressed=true] { background:var(--cc-accent); color:white; box-shadow:none; }
 .card-app .cc-gallery { display:grid; grid-template-columns:repeat(auto-fill,minmax(136px,1fr)); gap:12px; list-style:none; margin:0; padding:0; }
@@ -302,11 +303,13 @@ body { margin:0; }
 @media (max-width:560px) {
   .card-app .cc-share-body img { width:84px; }
   .card-app .cc-card-actions .cc-text-button { min-width:0; flex:1; padding-inline:0; justify-content:center; }
-  .card-app .cc-hero { flex-wrap:wrap; }
   .card-app .cc-filters { gap:12px 10px; }
   .card-app .cc-filters>.cc-filter-search { flex:1.4 1 0; min-width:0; }
   .card-app .cc-filters>div:nth-child(2) { flex:1 1 0; min-width:0; }
-  .card-app .cc-hero-value strong { font-size:33px; }
+  .card-app #hero-figures { gap:0 24px; }
+  .card-app .cc-hero-value { flex-direction:column; align-items:start; }
+  .card-app .cc-hero-value strong { font-size:clamp(22px,7.4vw,33px); letter-spacing:-1px; }
+  .card-app .cc-gain-pill { padding:3px 9px; font-size:12px; }
   .card-app .cc-gallery { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
   .card-app .cc-card { padding:7px 7px 0; }
   .card-app .cc-card-actions { margin:0 -7px; }
@@ -319,3 +322,5 @@ body { margin:0; }
 .card-app .cc-fold[aria-expanded=true] svg { transform:rotate(180deg); }
 .card-app .cc-fold-dot { width:7px; height:7px; border-radius:100%; background:var(--cc-muted); }
 .card-app .cc-fold[data-live=true] .cc-fold-dot { background:var(--cc-paid-text); }
+.card-app .cc-feedback { display:flex; align-items:center; justify-content:space-between; gap:8px; padding-block:2px; padding-right:4px; }
+.card-app .cc-feedback button { display:grid; place-items:center; flex-shrink:0; width:44px; height:44px; padding:0; border:0; background:transparent; }

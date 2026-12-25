@@ -3,14 +3,13 @@ import Icon from './Icon.astro';
 ---
 <section id="collection-panel" class="cc-panel" role="tabpanel" aria-labelledby="collection-tab">
   <div class="cc-hero">
-    <div id="hero-figures"><h1>My cards</h1>
-      <p class="cc-hero-label">Estimated holding value</p>
-      <p class="cc-hero-value"><strong id="stat-value"></strong><span id="stat-gain" class="cc-gain-pill"></span></p>
-      <p id="stat-note" class="field-help"></p>
+    <div class="cc-hero-top"><h1>My cards</h1><button id="add-card" class="cc-button cc-primary" type="button" data-edit><Icon name="plus" />Add card</button></div>
+    <div id="hero-figures">
+      <div><p class="cc-hero-label">Estimated holding value</p><p class="cc-hero-value"><strong id="stat-value"></strong><span id="stat-gain" class="cc-gain-pill"></span></p></div>
+      <div><p class="cc-hero-label">Holding cost</p><p class="cc-hero-value"><strong id="stat-cost"></strong></p></div>
     </div>
-    <button id="add-card" class="cc-button cc-primary" type="button" data-edit><Icon name="plus" />Add card</button>
   </div>
-  <p id="feedback" class="cc-feedback" role="status" hidden></p>
+  <div id="feedback" class="cc-feedback" hidden><span id="feedback-text" role="status"></span><button id="feedback-close" type="button" aria-label="Dismiss message"><Icon name="close" /></button></div>
   <div id="list-tools">
     <div class="cc-filters">
       <div class="cc-filter-search"><label for="filter-query">Search</label><input id="filter-query" type="search" placeholder="Name, set, number or grade" autocomplete="off" /></div>
