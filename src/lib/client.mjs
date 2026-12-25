@@ -547,7 +547,9 @@ function useWorkbook(next) {
   $('connected-sheet-name').textContent = next.name; $('open-sheet').href = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(next.id)}/edit`;
   $('google-status').textContent = `Connected as ${user.email}`; $('sheet-setup').hidden = true;
 }
-function finishConnection(next) { useWorkbook(next); openPanel(false); }
+function finishConnection(next) { useWorkbook(next); openPanel(false); unfolded = false; }
+// Once a Sheet is connected its controls fold away behind the button beside the name.
+let unfolded = false;
 function openPanel(open) {
   const returnFocus = !open && $('sheet-connection-panel').contains(document.activeElement);
   $('sheet-connection-panel').hidden = !open; $('sheet-connection-toggle').setAttribute('aria-expanded', String(open));
@@ -624,6 +626,7 @@ async function initialize() {
 }
 $('connect-google').addEventListener('click', connect);
 document.querySelectorAll('[data-reconnect]').forEach(button => button.addEventListener('click', () => { button.parentElement.hidden = true; connect(); }));
+$('sheet-fold').addEventListener('click', () => { unfolded = !unfolded; if (!unfolded) openPanel(false); renderConnection(); });
 $('sheet-connection-toggle').addEventListener('click', () => openPanel($('sheet-connection-panel').hidden));
 $('disconnect-google').addEventListener('click', () => {
   if (!window.confirm('Disconnect this Sheet from this browser? Your cards stay in the Sheet.')) return;
@@ -667,6 +670,14 @@ $('card-dialog').addEventListener('close', () => { if (editing?.photo?.url) URL.
 
 function renderConnection() {
   const live = !!sheets && !!workbook;
+  // Reopening the remembered Sheet stays folded too, so a refresh does not make the page jump.
+  const foldable = live || (!!sheets && busy && !!device.workbookId), folded = foldable && !unfolded;
+  const loseFocus = folded && $('sheet-connector').contains(document.activeElement);
+  $('sheet-fold').hidden = !foldable; $('sheet-connector').hidden = folded;
+  $('sheet-fold').setAttribute('aria-expanded', String(!folded)); $('sheet-fold').dataset.live = String(live);
+  $('sheet-fold-label').textContent = busy ? 'Working…' : 'Sheet';
+  $('sheet-fold').setAttribute('aria-label', busy ? 'Working…' : 'Google Sheet connected. Show or hide its options');
+  if (loseFocus) $('sheet-fold').focus({ preventScroll: true });
   $('connect-google').hidden = !!sheets; $('connect-google').disabled = busy || (!tokenClient && !googleLoadFailed && !loadSession(config.clientId));
   $('connect-google').textContent = busy ? 'Connecting…' : remembered() ? 'Reconnect' : 'Connect Google Sheet';
   $('refresh-sheet').hidden = !live; $('refresh-sheet').disabled = busy;

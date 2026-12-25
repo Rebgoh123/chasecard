@@ -131,3 +131,31 @@ test('picking an unsuitable Sheet does not count as losing the current one', asy
   google.permissions = [{ type: 'user', role: 'owner' }]; google.tab('Cards').rows[0][0] = { stringValue: 'Something else' };
   await assert.rejects(sheets.pick(book.id), { code: 'schema', message: /Copy cards from another Sheet/ });
 });
+
+test('a save takes three trips to Google, and still checks sharing before writing', async () => {
+  const google = new FakeGoogle(), trips = [];
+  let waiting = [];
+  // Requests made together are answered together, so each trip lists what ran at the same time.
+  const fetcher = (href, options) => new Promise((resolve, reject) => {
+    waiting.push(() => google.fetch(href, options).then(resolve, reject));
+    if (waiting.length === 1) setTimeout(() => { const batch = waiting; waiting = []; trips.push(batch.length); batch.forEach(go => go()); }, 5);
+  });
+  const sheets = new CardSheets({ token: 'x', expiresAt: Date.now() + 60000, fetcher });
+  const opened = await sheets.create('Cards');
+  trips.length = 0;
+  const id = crypto.randomUUID(), card = normalizeCard({ name: 'Pikachu', quantity: 1, purchase: 6500, status: 'Holding', id });
+  const saved = await sheets.save(opened.id, [{ base: null, card }]);
+  assert.deepEqual(trips, [4, 1, 2]);
+  assert.equal(saved.cards[0].name, 'Pikachu');
+
+  const writes = google.writes;
+  google.permissions = [{ type: 'user', role: 'owner' }, { type: 'anyone', role: 'reader' }];
+  await assert.rejects(sheets.save(opened.id, [{ base: saved.cards[0], card: null }]), { code: 'privacy' });
+  assert.equal(google.writes, writes);
+
+  google.permissions = [{ type: 'user', role: 'owner' }];
+  google.tab('Settings').title = 'Renamed';
+  const missing = google.fetch;
+  google.fetch = async (href, options) => href.includes('values:batchGet') && href.includes('Settings') ? new Response('{}', { status: 400 }) : missing(href, options);
+  await assert.rejects(sheets.load(opened.id), { code: 'schema' });
+});

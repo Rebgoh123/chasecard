@@ -31,7 +31,7 @@ const googleConfig = {
   <body class="card-app">
     <a class="skip" href="#main">Skip to cards</a>
     <div class="cc-shell">
-      <header class="cc-header"><div class="cc-brand">ChaseCard<span>YOUR SHEET. YOUR CARDS.</span></div></header>
+      <header class="cc-header"><div class="cc-brand">ChaseCard<span>YOUR SHEET. YOUR CARDS.</span></div><button id="sheet-fold" class="cc-fold" type="button" aria-expanded="false" aria-controls="sheet-connector" hidden><span class="cc-fold-dot" aria-hidden="true"></span><span id="sheet-fold-label">Sheet</span><Icon name="chevron" /></button></header>
       <GoogleSheetConnection />
       <nav class="cc-tabs" role="tablist" aria-label="ChaseCard">
         <button id="collection-tab" class="cc-tab" type="button" role="tab" aria-controls="collection-panel" aria-selected="true"><Icon name="cards" />My cards<span id="card-count" class="cc-tab-count" hidden></span></button>

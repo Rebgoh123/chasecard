@@ -95,7 +95,7 @@ body { margin:0; }
 .card-app .privacy-content li+li { margin-top:10px; }
 
 @container (max-width:480px) {
-  .card-app .cc-header { display:grid; grid-template-columns:minmax(0,1fr) 44px; padding:18px 18px 12px; gap:6px 10px; }
+  .card-app .cc-header { display:grid; grid-template-columns:minmax(0,1fr) auto; padding:18px 18px 12px; gap:6px 10px; }
   .card-app .cc-brand { font-size:17px; }
   .card-app .cc-sheet-connector { padding:0 12px 12px; }
   .card-app .cc-sheet-bar { align-items:flex-start; gap:8px; padding:12px; }
@@ -312,3 +312,10 @@ body { margin:0; }
   .card-app .cc-card-actions { margin:0 -7px; }
 }
 @media (prefers-reduced-motion:reduce) { .card-app .cc-card { transition:none; } .card-app .cc-card:hover { transform:none; } }
+
+/* Google Sheet controls, folded away once connected */
+.card-app .cc-fold { display:flex; align-items:center; gap:7px; min-height:44px; padding:0 4px 0 10px; border:0; background:transparent; color:var(--cc-muted); font-size:13px; white-space:nowrap; }
+.card-app .cc-fold svg { width:16px; height:16px; }
+.card-app .cc-fold[aria-expanded=true] svg { transform:rotate(180deg); }
+.card-app .cc-fold-dot { width:7px; height:7px; border-radius:100%; background:var(--cc-muted); }
+.card-app .cc-fold[data-live=true] .cc-fold-dot { background:var(--cc-paid-text); }

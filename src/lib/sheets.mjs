@@ -210,7 +210,10 @@ export class CardSheets {
   }
   async privateFile(id) {
     if (!idPattern.test(id)) throw new SheetsError('Invalid Sheet ID.', 'validation');
-    const file = await this.request(`${DRIVE}/${id}?fields=id,name,mimeType,trashed,capabilities(canEdit)`);
+    const [file, permissions] = await Promise.all([this.request(`${DRIVE}/${id}?fields=id,name,mimeType,trashed,capabilities(canEdit)`), this.sharing(id)]);
+    return requirePrivateFile(file, permissions);
+  }
+  async sharing(id) {
     const permissions = [];
     let pageToken;
     do {
@@ -218,7 +221,7 @@ export class CardSheets {
       const page = await this.request(`${DRIVE}/${id}/permissions?${query}`);
       permissions.push(...(page.permissions || [])); pageToken = page.nextPageToken;
     } while (pageToken);
-    return requirePrivateFile(file, permissions);
+    return permissions;
   }
   async list() {
     const query = new URLSearchParams({ q: `trashed = false and mimeType = 'application/vnd.google-apps.spreadsheet' and appProperties has { key='chaseCard' and value='${WORKBOOK_VERSION}' }`, fields: 'files(id,name),nextPageToken', pageSize: '100' });
@@ -232,8 +235,11 @@ export class CardSheets {
     return files;
   }
   async load(id) {
+    // A Sheet already opened here is read while its sharing is checked. Nothing read is used unless the check passes.
+    const early = this.known === id ? this.read(id) : null;
+    early?.catch(() => {});
     await this.privateFile(id);
-    const workbook = await this.read(id);
+    const workbook = await (early || this.read(id));
     if (!workbook.missingRefunds) return workbook;
     // Adds a tab and a status choice. Existing rows are not touched.
     try { await this.batch(id, upgradeRequests(workbook.tabs)); }
@@ -249,21 +255,26 @@ export class CardSheets {
   async pick(id) {
     try { return await this.load(id); }
     catch (error) {
-      if (error.code === 'schema') throw new SheetsError('That Sheet was not made by ChaseCard. To bring its cards in, open your ChaseCard Sheet, then use Manage connection → Copy cards from another Sheet.', 'schema');
+      if (error.code === 'schema') throw new SheetsError('That Sheet was not made by ChaseCard. To bring its cards in, open your ChaseCard Sheet, then use Sheet → Manage connection → Copy cards from another Sheet.', 'schema');
       throw ['permission', 'privacy'].includes(error.code) ? new SheetsError(error.message, 'file') : error;
     }
   }
   async read(id) {
-    const metadata = await this.request(`${SHEETS}/${id}?fields=spreadsheetId,properties(title),sheets(properties(sheetId,title,gridProperties(rowCount)))`);
-    const query = new URLSearchParams({ valueRenderOption: 'UNFORMATTED_VALUE' });
-    for (const title of Object.keys(TABLES)) {
-      const tab = metadata.sheets.find(sheet => sheet.properties.title === title);
-      if (!tab && title === 'Refunds') continue;
-      if (!tab) throw new SheetsError('This is not a ChaseCard Sheet. Choose a Sheet created by ChaseCard.', 'schema');
-      query.append('ranges', `'${title}'!A1:${RANGES[title]}${Math.min(tab.properties.gridProperties?.rowCount || 1000, MAX_ROWS + 1)}`);
-    }
-    const values = await this.request(`${SHEETS}/${id}/values:batchGet?${query}`);
-    return parseWorkbook(metadata, values.valueRanges || []);
+    const about = this.request(`${SHEETS}/${id}?fields=spreadsheetId,properties(title),sheets(properties(sheetId,title))`);
+    const values = titles => {
+      const query = new URLSearchParams({ valueRenderOption: 'UNFORMATTED_VALUE' });
+      for (const title of titles) query.append('ranges', `'${title}'!A1:${RANGES[title]}`);
+      return this.request(`${SHEETS}/${id}/values:batchGet?${query}`);
+    };
+    const titles = Object.keys(TABLES);
+    // The tabs of a Sheet already opened here are known, so both requests can go at once. If a tab has since gone, the check below says so.
+    const early = this.known === id ? values(titles) : null;
+    early?.catch(() => {});
+    const metadata = await about, has = title => metadata.sheets.some(sheet => sheet.properties.title === title);
+    if (titles.some(title => title !== 'Refunds' && !has(title))) throw new SheetsError('This is not a ChaseCard Sheet. Choose a Sheet created by ChaseCard.', 'schema');
+    const workbook = parseWorkbook(metadata, (await (has('Refunds') && early || values(titles.filter(has)))).valueRanges || []);
+    if (!workbook.missingRefunds) this.known = id;
+    return workbook;
   }
   async create(name) {
     if (typeof name !== 'string' || !name.trim() || name.length > 100) throw new SheetsError('Enter a Sheet name (up to 100 characters).', 'validation');
@@ -294,7 +305,7 @@ export class CardSheets {
   async saveMessage(id, message) {
     const workbook = await this.load(id);
     if (workbook.message !== message) await this.batch(id, [writeRow(workbook.tabs.Settings, row(['message', message]), workbook.messageRow)]);
-    return this.load(id);
+    return this.read(id);
   }
   /** Photos are private files in the person's own Drive. A problem with one never affects the Sheet connection. */
   async photoFolder() {
@@ -321,7 +332,8 @@ export class CardSheets {
   async save(id, changes) {
     const requests = planChanges(await this.load(id), changes);
     if (requests.length) await this.batch(id, requests);
-    return this.load(id);
+    // Sharing was checked just before writing, so only the saved rows are read back.
+    return this.read(id);
   }
 }
 
