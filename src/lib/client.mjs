@@ -85,27 +85,33 @@ $('feedback-close').addEventListener('click', () => { feedback(''); $('add-card'
 /* ---------- Pictures ---------- */
 // Photos already fetched from Drive, by their `drive:` reference: a local address, or '' while loading or if it failed.
 const photos = new Map();
-function forgetPhotos() { for (const url of photos.values()) if (url) URL.revokeObjectURL(url); photos.clear(); }
+// A small copy of each for the list, so hundreds of cards do not fill the phone's memory.
+const smallPhotos = new Map(), SMALL_SIDE = 480;
+function forgetPhotos() { for (const kept of [photos, smallPhotos]) { for (const url of kept.values()) if (url) URL.revokeObjectURL(url); kept.clear(); } tiles.clear(); }
 function photoUrl(image) {
   if (!photos.has(image) && sheets) {
     photos.set(image, '');
-    sheets.photo(image).then(blob => { if (photos.get(image) === '') { photos.set(image, URL.createObjectURL(blob)); showLoaded(image); } }, () => { /* The placeholder stays. */ });
+    sheets.photo(image).then(async blob => {
+      const small = await resizePhoto(blob, 'image/jpeg', SMALL_SIDE).catch(() => blob);
+      if (photos.get(image) !== '') return;
+      photos.set(image, URL.createObjectURL(blob)); smallPhotos.set(image, URL.createObjectURL(small)); showLoaded(image);
+    }).catch(() => { /* The placeholder stays. */ });
   }
   return photos.get(image) || '';
 }
 // Only the places showing this photo are updated, so the list is not redrawn for each one.
 function showLoaded(image) {
-  for (const art of $('card-list').querySelectorAll(`[data-photo="${image}"]`)) showPicture(art.querySelector('img'), image);
+  for (const art of $('card-list').querySelectorAll(`[data-photo="${image}"]`)) showPicture(art.querySelector('img'), image, true);
   if (editing?.photo?.image === image) updateForm();
 }
 // Photos are full size and never kept on the device, so each is fetched only once its card is about to be seen.
 const nearby = new IntersectionObserver(seen => { for (const { target, isIntersecting } of seen) if (isIntersecting) { nearby.unobserve(target); photoUrl(target.dataset.photo); } }, { rootMargin: '300px' });
-function showPicture(element, image, sizes, later = false) {
-  const own = isPhoto(image), url = own ? (later ? photos.get(image) : photoUrl(image)) : image && `${image}/low.webp`;
+function showPicture(element, image, inList = false) {
+  const own = isPhoto(image), url = own ? (inList ? smallPhotos.get(image) || photos.get(image) : photoUrl(image)) : image && `${image}/low.webp`;
   element.hidden = !url; element.onerror = () => { element.hidden = true; };
-  if (!url) { element.removeAttribute('srcset'); element.removeAttribute('src'); return; }
+  if (!url) { element.removeAttribute('src'); return; }
   // An own photo is already downloaded by now, so there is nothing left to put off.
-  if (own) { element.loading = 'eager'; element.removeAttribute('srcset'); } else { element.sizes = sizes; element.srcset = `${image}/low.webp 245w, ${image}/high.webp 600w`; }
+  if (own) element.loading = 'eager';
   if (element.getAttribute('src') !== url) element.src = url;
 }
 
@@ -136,8 +142,9 @@ function cardTile(card) {
   const item = $('card-row').content.firstElementChild.cloneNode(true), sold = isSold(card), pending = isPending(card), gain = profit(card), rate = roi(card);
   const find = selector => item.querySelector(selector), art = find('.cc-art'), image = find('img'), grade = find('.cc-grade'), tag = find('.cc-status-tag');
   art.dataset.tint = tint(card.name);
-  showPicture(image, card.image, '(max-width:560px) 30vw, 150px', true);
-  if (isPhoto(card.image)) { art.dataset.photo = card.image; if (!photos.get(card.image)) nearby.observe(art); }
+  if (isPhoto(card.image)) art.dataset.photo = card.image; else showPicture(image, card.image, true);
+  // Built again next time, so a picture that did not load gets another try.
+  image.addEventListener('error', () => tiles.delete(card.id));
   grade.textContent = gradeLabel(card); grade.hidden = !isGraded(card); grade.dataset.grade = Number(card.grade) === 10 ? 'top' : '';
   tag.textContent = card.status; tag.hidden = card.status === 'Holding'; tag.dataset.status = card.status;
   find('.cc-card-name').textContent = card.name;
@@ -145,7 +152,6 @@ function cardTile(card) {
   find('.cc-tags').replaceChildren(...chips(card));
   const amount = sold ? card.sold : holdingValue(card), value = find('[data-part=value]'), change = find('[data-part=gain]');
   value.textContent = amount === null ? 'No value yet' : money(amount); value.classList.toggle('cc-unknown', amount === null);
-  change.hidden = find('[data-part=cost]').hidden = !amounts;
   change.textContent = gain === null ? '' : rate === null ? signedMoney(gain) : percent(rate); change.title = gain === null ? '' : signedMoney(gain); tone(change, gain);
   find('[data-part=cost]').textContent = `Cost ${money(totalCost(card))}`;
   const condition = find('.cc-condition'); condition.textContent = condition.dataset.condition = card.condition; condition.title = CONDITIONS[card.condition] || ''; condition.hidden = !card.condition;
@@ -184,6 +190,22 @@ function renderFilters(all) {
   button.hidden = filterBoxes.every(box => box.parentElement.hidden);
   $('more-filters').hidden = button.hidden || button.getAttribute('aria-expanded') !== 'true';
 }
+// Tiles stay in place until their card changes, so its picture is not loaded and drawn again on every tap.
+const tiles = new Map();
+function tileFor(card) {
+  const contents = JSON.stringify(card);
+  if (tiles.get(card.id)?.contents !== contents) tiles.set(card.id, { contents, item: cardTile(card) });
+  const { item } = tiles.get(card.id), art = item.querySelector('[data-photo]');
+  for (const part of item.querySelectorAll('[data-part=gain],[data-part=cost]')) part.hidden = !amounts;
+  if (art) { showPicture(art.querySelector('img'), card.image, true); if (!photos.get(card.image)) nearby.observe(art); }
+  return item;
+}
+function renderTiles(all, found) {
+  const list = $('card-list'), items = found.map(tileFor), wanted = new Set(items), known = new Set(all.map(card => card.id));
+  for (const id of tiles.keys()) if (!known.has(id)) tiles.delete(id);
+  for (const item of [...list.children]) if (!wanted.has(item)) item.remove();
+  items.forEach((item, index) => { if (list.children[index] !== item) list.insertBefore(item, list.children[index] || null); });
+}
 function renderCards() {
   const all = cards();
   renderFilters(all);
@@ -192,7 +214,7 @@ function renderCards() {
   renderStats(total); if (!$('reports-panel').hidden) renderReports(total);
   $('card-count').textContent = total.held; $('card-count').hidden = !total.held; $('card-count').title = `${plural(total.held, 'card')} held`;
   nearby.disconnect();
-  $('card-list').replaceChildren(...found.slice(0, shown).map(cardTile));
+  renderTiles(all, found.slice(0, shown));
   $('list-tools').hidden = !all.length; for (const part of document.querySelectorAll('#hero-figures p, #show-amounts')) part.hidden = !all.length;
   $('list-summary').textContent = entries(found.length);
   $('load-more').hidden = found.length <= shown; $('load-more').querySelector('span').textContent = `Showing ${Math.min(shown, found.length)} of ${found.length}`;
@@ -359,7 +381,7 @@ function updateForm() {
   $('linked-card').hidden = !linked || editing.selling;
   const picture = $('photo-image');
   if (editing.photo?.url) { picture.removeAttribute('srcset'); picture.src = editing.photo.url; picture.hidden = false; }
-  else showPicture(picture, editing.photo?.image || editing.linked.image, '80px');
+  else showPicture(picture, editing.photo?.image || editing.linked.image);
   $('photo-open').disabled = picture.hidden;
   $('take-photo').disabled = $('choose-photo').disabled = busy || !workbook; $('remove-photo').hidden = !editing.photo; $('remove-photo').disabled = busy;
   $('photo-help').textContent = editing.photoNote || (workbook ? 'Kept privately in your Google Drive.' : 'Connect your Google Sheet to add your own photo.');
