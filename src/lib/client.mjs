@@ -310,7 +310,7 @@ async function runSearch() {
   try {
     const results = await searchCards(query);
     if (session !== editing || token !== session.token) return;
-    $('search-status').textContent = results.length ? (results.length === 24 ? 'Showing the first 24. Add the card number to narrow it down.' : 'Choose a card to fill in its details.') : 'No matches. Check the spelling, or type the card in below.';
+    $('search-status').textContent = results.length ? (results.length === 24 ? 'Showing the first 24. Search with both the name and card number to narrow it down.' : 'Choose a card to fill in its details.') : 'No matches. Check the spelling, or type the card in below.';
     $('search-results').replaceChildren(...results.map(result => {
       const item = document.createElement('li'), button = document.createElement('button'), image = document.createElement('img'), copy = document.createElement('span'), name = document.createElement('strong'), detail = document.createElement('small');
       button.type = 'button'; image.alt = ''; image.width = 44; image.height = 61; image.loading = 'lazy'; image.referrerPolicy = 'no-referrer';

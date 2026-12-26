@@ -16,9 +16,12 @@ export async function setNames(fetcher = fetch) {
   sets ??= get(`${CARDS}/sets`, fetcher).then(list => new Map(list.map(set => [set.id, set.name])));
   try { return await sets; } catch { sets = undefined; return new Map(); }
 }
-/** "charizard 199", "charizard 199/165", "magikarp XY143" and "magikarp xy 143" search by name and card number. */
+const PREFIX = 'xy|sm|swsh|svp|sv|bw|hgss|dp|mep|tg|gg|rc';
+/** "charizard 199", "charizard 199/165", "magikarp XY143" and "magikarp xy 143" search by name and card number; "XY143" by number alone. */
 export function splitSearch(query) {
-  const match = /^(.+?)\s+#?((?:xy|sm|swsh|svp|sv|bw|hgss|dp|mep|tg|gg|rc)\s*|[a-z]{1,4})?0*(\d+)(?:\/\w+)?$/i.exec(query.trim());
+  const alone = new RegExp(`^#?(${PREFIX})?\\s*0*(\\d+)(?:/\\w+)?$`, 'i').exec(query.trim());
+  if (alone) return { name: '', prefix: (alone[1] || '').toLowerCase(), number: alone[2] };
+  const match = new RegExp(`^(.+?)\\s+#?((?:${PREFIX})\\s*|[a-z]{1,4})?0*(\\d+)(?:/\\w+)?$`, 'i').exec(query.trim());
   return match ? { name: match[1].trim(), prefix: (match[2] || '').trim().toLowerCase(), number: match[3] } : { name: query.trim(), prefix: '', number: '' };
 }
 /** Letters may be part of the card number (XY143) or name the set (svp 085). Without letters, any set's number matches. */
@@ -29,9 +32,11 @@ function hasNumber(card, prefix, number) {
 }
 export async function searchCards(query, fetcher = fetch) {
   const { name, prefix, number } = splitSearch(query);
-  if (name.length < 2) return [];
-  const params = new URLSearchParams({ name });
-  const list = await get(`${CARDS}/cards?${params}`, fetcher);
+  if (name.length < 2 && !(number && !name)) return [];
+  // Without a name, letters may be in the card number (SWSH039) or name the set (svp 085), so look for both.
+  const lookups = name ? [{ name }] : [{ localId: number }, ...(prefix ? [{ localId: prefix }] : [])];
+  const found = await Promise.all(lookups.map(lookup => get(`${CARDS}/cards?${new URLSearchParams(lookup)}`, fetcher)));
+  const list = [...new Map(found.flat().map(card => [card.id, card])).values()];
   return list
     .filter(card => !card.image?.includes('/tcgp/') && (!number || hasNumber(card, prefix, number)))
     // Pocket (digital only) cards without a picture still belong to sets such as A1 or B2a.

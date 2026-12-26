@@ -26,3 +26,12 @@ test('search understands promo numbers with letters', async () => {
   assert.deepEqual(await ids('magikarp 143'), ['xyp-XY143', 'smp-SM143', 'svp-143']);
   assert.equal(splitSearch('mew ex 151').name, 'mew ex');
 });
+test('search works with a card number alone', async () => {
+  const cards = [{ id: 'xyp-XY143', localId: 'XY143', name: 'Magikarp' }, { id: 'xy1-143', localId: '143', name: 'Other' }, { id: 'svp-143', localId: '143', name: 'Another' }];
+  const asked = [];
+  const ids = async query => (await searchCards(query, async url => { asked.push(new URL(url).search); return new Response(JSON.stringify(cards)); })).map(card => card.id);
+  assert.deepEqual(await ids('xy143'), ['xyp-XY143']); assert.deepEqual(asked, ['?localId=143', '?localId=xy']);
+  assert.deepEqual(await ids('XY 143'), ['xyp-XY143']); assert.deepEqual(await ids('svp143'), ['svp-143']);
+  assert.equal((await ids('143')).length, 3); assert.equal((await ids('#143/165')).length, 3);
+  assert.equal(splitSearch('Porygon2').name, 'Porygon2'); assert.deepEqual(await ids(''), []);
+});
