@@ -187,7 +187,7 @@ export class CardSheets extends GoogleSheets {
   async pick(id) {
     try { return await this.load(id); }
     catch (error) {
-      if (error.code === 'schema') throw new SheetsError('That Sheet was not made by ChaseCard. To bring its cards in, open your ChaseCard Sheet, then use Sheet → Manage connection → Copy cards from another Sheet.', 'schema');
+      if (error.code === 'schema') throw new SheetsError('That Sheet was not made by ChaseCard. To bring its cards in, open your ChaseCard Sheet, then choose its name at the top and Copy cards from another Sheet.', 'schema');
       throw ['permission', 'privacy'].includes(error.code) ? new SheetsError(error.message, 'file') : error;
     }
   }

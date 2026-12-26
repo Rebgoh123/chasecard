@@ -1,6 +1,7 @@
 import { MANUAL, MARKET, STAMPS, filterCards, fromCents, gradeLabel, holdingValue, isGraded, isPending, isPhoto, isSold, money, normalizeCard, normalizeRefund, percent, profit, roi, signedMoney, snapshot, stampLabel, summarize, toCents, today, totalCost, upsertHistory, validateCard } from './cards.mjs';
 import { findCards, finishesOf, getCard, getRates, lookupQueries, marketPrice, matchVersion, setNames, stampsOf, versionDetails, versionsOf } from './prices.mjs';
 import { clearSession, loadDevice, loadSession, saveDevice, saveSession } from './storage.mjs';
+import { sheetMenu, showSheetChoices } from 'sheet-connect';
 import { CardSheets } from './sheets.mjs';
 import { chooseSheet, prepareGoogle, preparePicker } from './google.mjs';
 import { DEFAULT_TEMPLATE, cardMessage } from './message.mjs';
@@ -652,12 +653,12 @@ function dropConnection(keepSession = false) {
 function forgetSheet() { forgetPhotos(); user = null; device = { ...device, accountId: null, workbookId: null, workbookName: '' }; persist(); }
 function useWorkbook(next) {
   workbook = next; device = { ...device, accountId: user.id, workbookId: next.id, workbookName: next.name }; persist();
-  $('connected-sheet-name').textContent = next.name; $('open-sheet').href = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(next.id)}/edit`;
   $('google-status').textContent = `Connected as ${user.email}`; $('sheet-setup').hidden = $('google-access').hidden = true;
 }
-function finishConnection(next) { useWorkbook(next); openPanel(false); unfolded = false; }
-// Once a Sheet is connected its controls fold away behind the button beside the name.
-let unfolded = false;
+function finishConnection(next) { useWorkbook(next); choosing = false; openPanel(false); }
+// Once a Sheet is open, its name in the header is the menu for it. The panel comes back only to choose another.
+const menu = sheetMenu();
+let choosing = false;
 function openPanel(open) {
   const returnFocus = !open && $('sheet-connection-panel').contains(document.activeElement);
   $('sheet-connection-panel').hidden = !open; $('sheet-connection-toggle').setAttribute('aria-expanded', String(open));
@@ -666,9 +667,7 @@ function openPanel(open) {
 async function showSetup() {
   const run = epoch, files = await sheets.list();
   if (run !== epoch) return;
-  $('existing-sheet').replaceChildren(new Option('Choose a Sheet', ''), ...files.map(file => new Option(file.name, file.id)));
-  $('known-sheet-options').hidden = !files.length; $('new-sheet-options').open = !files.length; $('sheet-setup').hidden = false; openPanel(true);
-  $('google-status').textContent = `${user.email} · ${files.length ? 'Select your ChaseCard Sheet, or create a new one.' : 'Create a Sheet for your cards.'}`;
+  choosing = !!workbook; showSheetChoices({ files, account: user.email, current: workbook?.id }); openPanel(true);
 }
 function useToken(active, token) {
   $('google-session-status').hidden = saveSession({ ...token, accountId: user.id }, config.clientId);
@@ -734,13 +733,13 @@ async function initialize() {
 }
 $('connect-google').addEventListener('click', connect);
 document.querySelectorAll('[data-reconnect]').forEach(button => button.addEventListener('click', () => { button.parentElement.hidden = true; connect(); }));
-$('sheet-fold').addEventListener('click', () => { unfolded = !unfolded; if (!unfolded) openPanel(false); renderConnection(); });
+$('cancel-change').addEventListener('click', () => { finishConnection(workbook); render(); $('sheet-menu-button').focus({ preventScroll: true }); });
 $('sheet-connection-toggle').addEventListener('click', () => openPanel($('sheet-connection-panel').hidden));
 $('disconnect-google').addEventListener('click', () => {
   if (!window.confirm('Disconnect this Sheet from this browser? Your cards stay in the Sheet.')) return;
   dropConnection(); workbook = null; forgetSheet(); feedback(''); $('google-status').textContent = 'Disconnected. Your Sheet is unchanged.'; $('google-access').hidden = false; openPanel(true); render();
 });
-$('change-sheet').addEventListener('click', () => working(showSetup));
+$('change-sheet').addEventListener('click', async () => { await working(showSetup); if (choosing) $('google-heading').focus({ preventScroll: true }); });
 $('refresh-sheet').addEventListener('click', () => working(async () => { const run = epoch, next = await sheets.load(workbook.id); if (run === epoch) useWorkbook(next); }));
 $('existing-sheet').addEventListener('change', render);
 const openSheet = id => working(async () => { const run = epoch, next = await sheets.pick(id); if (run === epoch) finishConnection(next); });
@@ -753,8 +752,9 @@ $('choose-sheet').addEventListener('click', () => working(async () => {
   const next = await sheets.pick(id); if (run === epoch) finishConnection(next);
 }));
 $('create-sheet-form').addEventListener('submit', event => { event.preventDefault(); void working(async () => {
-  const run = epoch; $('google-status').textContent = 'Creating your private Sheet…';
-  const next = await sheets.create($('sheet-name').value); if (run === epoch) finishConnection(next);
+  const run = epoch; $('sheet-setup-status').textContent = 'Creating your Sheet…';
+  try { const next = await sheets.create($('sheet-name').value); if (run === epoch) finishConnection(next); }
+  finally { $('sheet-setup-status').textContent = `Signed in as ${user?.email}`; }
 }); });
 $('move-button').addEventListener('click', () => working(async () => {
   // IDs are kept, so repeating this after a lost reply never adds a card twice.
@@ -778,21 +778,15 @@ $('card-dialog').addEventListener('close', () => { if (editing?.photo?.url) URL.
 
 function renderConnection() {
   const live = !!sheets && !!workbook;
-  // Reopening the remembered Sheet stays folded too, so a refresh does not make the page jump.
-  const foldable = live || (!!sheets && busy && !!device.workbookId), folded = foldable && !unfolded;
-  const loseFocus = folded && $('sheet-connector').contains(document.activeElement);
-  $('sheet-fold').hidden = !foldable; $('sheet-connector').hidden = folded;
-  $('sheet-fold').setAttribute('aria-expanded', String(!folded)); $('sheet-fold').dataset.live = String(live);
-  $('sheet-fold-label').textContent = busy ? 'Working…' : 'Sheet';
-  $('sheet-fold').setAttribute('aria-label', busy ? 'Working…' : 'Google Sheet connected. Show or hide its options');
-  if (loseFocus) $('sheet-fold').focus({ preventScroll: true });
+  // Reopening the remembered Sheet shows the menu too, so a refresh does not make the page jump.
+  const shown = live || (!!sheets && busy && !!device.workbookId);
+  if (!live) choosing = false;
+  menu.update({ shown, sheet: live ? workbook : null, account: user?.email || '', busy });
+  $('sheet-connector').hidden = shown && !choosing; $('sheet-bar').hidden = choosing; $('cancel-change').hidden = !choosing; $('cancel-change').disabled = busy;
   $('connect-google').hidden = !!sheets; $('connect-google').disabled = busy || (!tokenClient && !googleLoadFailed && !loadSession(config.clientId));
   $('connect-google').textContent = busy ? 'Connecting…' : remembered() ? 'Reconnect' : 'Connect Google Sheet';
-  $('refresh-sheet').hidden = !live; $('refresh-sheet').disabled = busy;
-  $('sheet-connection-toggle').textContent = live ? 'Manage connection' : sheets ? 'Choose a Sheet' : 'Connection details';
-  $('sheet-connected').hidden = !live;
-  $('change-sheet').hidden = !live; $('change-sheet').disabled = busy;
-  $('disconnect-google').hidden = !sheets && !remembered(); $('disconnect-google').disabled = busy;
+  $('sheet-connection-toggle').textContent = sheets ? 'Choose a Sheet' : 'Connection details';
+  $('disconnect-google').hidden = live || (!sheets && !remembered()); $('disconnect-google').disabled = busy;
   $('choose-sheet').disabled = !config.apiKey || !config.appId || !sheets || busy;
   $('use-existing-sheet').disabled = !sheets || !$('existing-sheet').value || busy; $('create-sheet').disabled = !sheets || busy;
   $('connection-label').textContent = busy ? 'Working…' : live ? 'Sheet connected' : sheets ? 'Choose a Sheet' : remembered() ? 'Reconnect Sheet' : 'Not connected';

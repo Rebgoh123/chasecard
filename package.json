@@ -15,7 +15,7 @@
   "dependencies": {
     "astro": "7.5.3",
     "lucide": "1.61.0",
-    "sheet-connect": "https://github.com/Rebgoh123/sheet-connect/archive/refs/tags/v1.0.0.tar.gz"
+    "sheet-connect": "https://github.com/Rebgoh123/sheet-connect/archive/refs/tags/v2.0.0.tar.gz"
   },
   "license": "MIT"
 }
