@@ -16,6 +16,8 @@ let device = loadDevice();
 let sheets = null, workbook = null, user = null, tokenClient = null, epoch = 0, busy = false, expiryTimer;
 let googleUnavailable = false, googleLoadFailed = false, checking = false;
 let shown = PAGE, status = 'Holding';
+// What the cards cost and gained starts hidden every time, so the screen can be shown to someone else.
+let amounts = false;
 // The card open in the form: `base` is the saved version being edited, `linked` holds its TCGdex details, `photo` the person's own picture.
 let editing = null, deleting = null, sharing = null;
 
@@ -114,9 +116,9 @@ const entries = count => `${count} ${count === 1 ? 'entry' : 'entries'}`;
 
 function renderStats(total) {
   const ratio = total.valuedCost ? ` (${percent(total.unrealized / total.valuedCost)})` : '';
-  $('stat-value').textContent = money(total.value);
-  $('stat-gain').textContent = `${signedMoney(total.unrealized)}${ratio}`; $('stat-gain').hidden = !total.valuedCost; tone($('stat-gain'), total.unrealized);
-  $('stat-cost').textContent = money(total.heldCost);
+  $('stat-value').textContent = amounts ? money(total.value) : HIDDEN;
+  $('stat-gain').textContent = `${signedMoney(total.unrealized)}${ratio}`; $('stat-gain').hidden = !amounts || !total.valuedCost; tone($('stat-gain'), total.unrealized);
+  $('stat-cost').textContent = amounts ? money(total.heldCost) : HIDDEN;
 }
 // A steady colour for cards without a picture, so each keeps its own look.
 const tint = name => [...name].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)) % 997, 7) % 6;
@@ -128,6 +130,7 @@ const chips = (card, plain = false) => [['number', card.number && `#${card.numbe
   else { chip.className = 'cc-chip'; chip.textContent = label; }
   return chip;
 });
+const HIDDEN = '••••••';
 const chipText = chip => chip.textContent || chip.title;
 function cardTile(card) {
   const item = $('card-row').content.firstElementChild.cloneNode(true), sold = isSold(card), pending = isPending(card), gain = profit(card), rate = roi(card);
@@ -142,6 +145,7 @@ function cardTile(card) {
   find('.cc-tags').replaceChildren(...chips(card));
   const amount = sold ? card.sold : holdingValue(card), value = find('[data-part=value]'), change = find('[data-part=gain]');
   value.textContent = amount === null ? 'No value yet' : money(amount); value.classList.toggle('cc-unknown', amount === null);
+  change.hidden = find('[data-part=cost]').hidden = !amounts;
   change.textContent = gain === null ? '' : rate === null ? signedMoney(gain) : percent(rate); change.title = gain === null ? '' : signedMoney(gain); tone(change, gain);
   find('[data-part=cost]').textContent = `Cost ${money(totalCost(card))}`;
   const condition = find('.cc-condition'); condition.textContent = condition.dataset.condition = card.condition; condition.title = CONDITIONS[card.condition] || ''; condition.hidden = !card.condition;
@@ -157,6 +161,10 @@ function cardTile(card) {
   }
   return item;
 }
+$('show-amounts').addEventListener('click', event => {
+  amounts = !amounts; render();
+  event.currentTarget.setAttribute('aria-pressed', String(amounts)); event.currentTarget.title = amounts ? 'Hide amounts' : 'Show amounts';
+});
 $('filter-sort').addEventListener('change', event => { $('sort-text').textContent = event.target.selectedOptions[0].text; });
 const filterBoxes = [...document.querySelectorAll('[data-filter]')];
 const activeFilters = () => Object.fromEntries(filterBoxes.map(box => [box.dataset.filter, box.value]));

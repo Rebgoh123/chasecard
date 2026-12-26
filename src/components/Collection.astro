@@ -6,7 +6,7 @@ const filters = [['language', 'Language'], ['grade', 'Grade'], ['condition', 'Co
   <div class="cc-hero">
     <div class="cc-hero-top"><h1>My cards</h1><button id="add-card" class="cc-button cc-primary" type="button" data-edit><Icon name="plus" />Add card</button></div>
     <div id="hero-figures">
-      <div><p class="cc-hero-label">Estimated holding value</p><p class="cc-hero-value"><strong id="stat-value"></strong><span id="stat-gain" class="cc-gain-pill"></span></p></div>
+      <div><p class="cc-hero-label">Estimated holding value<button id="show-amounts" type="button" aria-pressed="false" aria-label="Show amounts" title="Show amounts"><Icon name="show" class="cc-eye" /><Icon name="hide" class="cc-eye-off" /></button></p><p class="cc-hero-value"><strong id="stat-value"></strong><span id="stat-gain" class="cc-gain-pill"></span></p></div>
       <div><p class="cc-hero-label">Holding cost</p><p class="cc-hero-value"><strong id="stat-cost"></strong></p></div>
     </div>
   </div>

@@ -93,6 +93,8 @@ body { margin:0; }
 
 /* ChaseCard */
 .card-app .cc-main { max-width:1060px; }
+.card-app #show-amounts { display:inline-grid; place-items:center; width:44px; height:44px; margin:-14px 0 -14px -6px; padding:0; border:0; background:transparent; color:var(--cc-accent); vertical-align:middle; cursor:pointer; }
+.card-app #show-amounts[aria-pressed=true] .cc-eye,.card-app #show-amounts[aria-pressed=false] .cc-eye-off { display:none; }
 .card-app .cc-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin:0 0 24px; }
 .card-app .cc-stats>div { padding:14px 16px; border:1px solid var(--cc-line); border-radius:7px; background:var(--cc-soft); }
 .card-app .cc-stats dt { color:var(--cc-muted); font-size:12px; }
@@ -271,6 +273,9 @@ body { margin:0; }
 .card-app .cc-card-money [data-part=gain] { font-weight:650; }
 .card-app .cc-card-money [data-part=cost] { color:var(--cc-muted); }
 .card-app .cc-card-money>.cc-cost-row { flex-wrap:wrap; gap:3px 4px; }
+/* With the cost hidden, the condition moves up beside the price. */
+.card-app .cc-card-money:has([data-part=cost][hidden]) { display:flex; align-items:baseline; }
+.card-app .cc-card-money:has([data-part=cost][hidden])>div { display:contents; }
 .card-app .cc-condition { margin-left:auto; padding:2px 6px; border-radius:5px; background:var(--cc-paid-bg); color:var(--cc-paid-text); font-size:11px; font-weight:700; line-height:1.3; }
 .card-app .cc-condition[hidden] { display:none; }
 .card-app .cc-condition[data-condition=MP] { background:#fff1d6; color:#7a4a00; }
@@ -323,7 +328,7 @@ body { margin:0; }
   .card-app .cc-card-money { display:flex; flex-wrap:wrap; align-items:baseline; gap:1px 6px; }
   .card-app .cc-card-money>div { display:contents; }
   .card-app .cc-condition { order:1; padding:1px 5px; font-size:10px; }
-  .card-app .cc-card-money [data-part=cost] { order:2; flex:1 0 100%; }
+  .card-app .cc-card-money [data-part=cost]:not([hidden]) { order:2; flex:1 0 100%; }
   .card-app .cc-filters>.cc-filter-search { flex:1 1 0; min-width:0; }
   .card-app .cc-filters>.cc-sort { position:relative; flex:none; }
   /* As with the filters, the real list lies over smaller words, so the phone does not zoom in on it. */
