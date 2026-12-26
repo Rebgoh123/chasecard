@@ -193,7 +193,7 @@ function renderCards() {
   $('card-count').textContent = total.held; $('card-count').hidden = !total.held; $('card-count').title = `${plural(total.held, 'card')} held`;
   nearby.disconnect();
   $('card-list').replaceChildren(...found.slice(0, shown).map(cardTile));
-  $('list-tools').hidden = !all.length; for (const part of document.querySelectorAll('#hero-figures p')) part.hidden = !all.length;
+  $('list-tools').hidden = !all.length; for (const part of document.querySelectorAll('#hero-figures p, #show-amounts')) part.hidden = !all.length;
   $('list-summary').textContent = entries(found.length);
   $('load-more').hidden = found.length <= shown; $('load-more').querySelector('span').textContent = `Showing ${Math.min(shown, found.length)} of ${found.length}`;
   $('update-prices').hidden = !all.some(refreshable);

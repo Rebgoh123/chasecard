@@ -93,7 +93,9 @@ body { margin:0; }
 
 /* ChaseCard */
 .card-app .cc-main { max-width:1060px; }
-.card-app #show-amounts { display:inline-grid; place-items:center; width:44px; height:44px; margin:-14px 0 -14px -6px; padding:0; border:0; background:transparent; color:var(--cc-accent); vertical-align:middle; cursor:pointer; }
+.card-app #show-amounts { display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; background:transparent; color:var(--cc-accent); cursor:pointer; }
+.card-app #show-amounts[hidden] { display:none; }
+.card-app .cc-hero-title { display:flex; align-items:center; gap:2px; }
 .card-app #show-amounts[aria-pressed=true] .cc-eye,.card-app #show-amounts[aria-pressed=false] .cc-eye-off { display:none; }
 .card-app .cc-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin:0 0 24px; }
 .card-app .cc-stats>div { padding:14px 16px; border:1px solid var(--cc-line); border-radius:7px; background:var(--cc-soft); }
