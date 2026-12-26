@@ -1,7 +1,7 @@
 import { MANUAL, MARKET, STAMPS, filterCards, fromCents, gradeLabel, holdingValue, isGraded, isPending, isPhoto, isSold, money, normalizeCard, normalizeRefund, percent, profit, roi, signedMoney, snapshot, stampLabel, summarize, toCents, today, totalCost, upsertHistory, validateCard } from './cards.mjs';
 import { findCards, finishesOf, getCard, getRates, lookupQueries, marketPrice, matchVersion, setNames, stampsOf, versionDetails, versionsOf } from './prices.mjs';
 import { clearSession, loadDevice, loadSession, saveDevice, saveSession } from './storage.mjs';
-import { sheetMenu, showSheetChoices } from 'sheet-connect';
+import { sheetDetails, sheetMenu, showSheetChoices } from 'sheet-connect';
 import { CardSheets } from './sheets.mjs';
 import { chooseSheet, prepareGoogle, preparePicker } from './google.mjs';
 import { DEFAULT_TEMPLATE, cardMessage } from './message.mjs';
@@ -62,7 +62,7 @@ function handleAccess(error) {
   if (!['expired', 'permission', 'privacy'].includes(error.code) || !sheets) return;
   dropConnection();
   if (error.code !== 'expired') { workbook = null; forgetSheet(); }
-  $('google-status').textContent = error.code === 'expired' ? 'Tap Reconnect to continue with the same Sheet.' : 'Sheet access is unavailable. Check its sharing settings, then connect again.';
+  $('google-status').textContent = error.code === 'expired' ? '' : 'Sheet access is unavailable. Check its sharing settings, then connect again.';
 }
 function dialogError(id) {
   return error => {
@@ -653,16 +653,14 @@ function dropConnection(keepSession = false) {
 function forgetSheet() { forgetPhotos(); user = null; device = { ...device, accountId: null, workbookId: null, workbookName: '' }; persist(); }
 function useWorkbook(next) {
   workbook = next; device = { ...device, accountId: user.id, workbookId: next.id, workbookName: next.name }; persist();
-  $('google-status').textContent = `Connected as ${user.email}`; $('sheet-setup').hidden = $('google-access').hidden = true;
+  $('google-status').textContent = ''; $('sheet-setup').hidden = $('google-access').hidden = true;
 }
 function finishConnection(next) { useWorkbook(next); choosing = false; openPanel(false); }
 // Once a Sheet is open, its name in the header is the menu for it. The panel comes back only to choose another.
-const menu = sheetMenu();
+const menu = sheetMenu(), details = sheetDetails();
 let choosing = false;
 function openPanel(open) {
-  const returnFocus = !open && $('sheet-connection-panel').contains(document.activeElement);
-  $('sheet-connection-panel').hidden = !open; $('sheet-connection-toggle').setAttribute('aria-expanded', String(open));
-  if (returnFocus) $('sheet-connection-toggle').focus({ preventScroll: true });
+  $('sheet-connection-panel').hidden = !open;
 }
 async function showSetup() {
   const run = epoch, files = await sheets.list();
@@ -726,18 +724,18 @@ function connect() {
   catch (error) { busy = false; showError(error); render(); }
 }
 async function initialize() {
-  googleLoadFailed = false;
+  googleLoadFailed = false; $('google-status').textContent = '';
   try { tokenClient = await prepareGoogle(config, token => renewing ? renewed(token) : connected(token), error => { if (renewing) { renewing = null; return; } busy = false; showError(error, { focus: false }); render(); }); }
-  catch (error) { googleUnavailable = error.code === 'configuration'; googleLoadFailed = !googleUnavailable; if (!user) $('google-status').textContent = error.message; }
+  catch (error) { googleUnavailable = error.code === 'configuration'; googleLoadFailed = !googleUnavailable; if (!user && !googleUnavailable) $('google-status').textContent = error.message; }
   render();
 }
 $('connect-google').addEventListener('click', connect);
 document.querySelectorAll('[data-reconnect]').forEach(button => button.addEventListener('click', () => { button.parentElement.hidden = true; connect(); }));
 $('cancel-change').addEventListener('click', () => { finishConnection(workbook); render(); $('sheet-menu-button').focus({ preventScroll: true }); });
-$('sheet-connection-toggle').addEventListener('click', () => openPanel($('sheet-connection-panel').hidden));
+$('sheet-connection-toggle').addEventListener('click', () => sheets && !busy ? working(showSetup) : details.open());
 $('disconnect-google').addEventListener('click', () => {
   if (!window.confirm('Disconnect this Sheet from this browser? Your cards stay in the Sheet.')) return;
-  dropConnection(); workbook = null; forgetSheet(); feedback(''); $('google-status').textContent = 'Disconnected. Your Sheet is unchanged.'; $('google-access').hidden = false; openPanel(true); render();
+  dropConnection(); workbook = null; forgetSheet(); feedback(''); $('google-status').textContent = 'Disconnected. Your Sheet is unchanged. To remove access fully, see Connection details.'; $('google-access').hidden = false; openPanel(true); render();
 });
 $('change-sheet').addEventListener('click', async () => { await working(showSetup); if (choosing) $('google-heading').focus({ preventScroll: true }); });
 $('refresh-sheet').addEventListener('click', () => working(async () => { const run = epoch, next = await sheets.load(workbook.id); if (run === epoch) useWorkbook(next); }));
@@ -785,7 +783,7 @@ function renderConnection() {
   $('sheet-connector').hidden = shown && !choosing; $('sheet-bar').hidden = choosing; $('cancel-change').hidden = !choosing; $('cancel-change').disabled = busy;
   $('connect-google').hidden = !!sheets; $('connect-google').disabled = busy || (!tokenClient && !googleLoadFailed && !loadSession(config.clientId));
   $('connect-google').textContent = busy ? 'Connecting…' : remembered() ? 'Reconnect' : 'Connect Google Sheet';
-  $('sheet-connection-toggle').textContent = sheets ? 'Choose a Sheet' : 'Connection details';
+  $('sheet-connection-toggle').textContent = sheets && !busy ? 'Choose a Sheet' : 'Connection details';
   $('disconnect-google').hidden = live || (!sheets && !remembered()); $('disconnect-google').disabled = busy;
   $('choose-sheet').disabled = !config.apiKey || !config.appId || !sheets || busy;
   $('use-existing-sheet').disabled = !sheets || !$('existing-sheet').value || busy; $('create-sheet').disabled = !sheets || busy;

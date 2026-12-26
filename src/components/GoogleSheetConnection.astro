@@ -4,11 +4,11 @@ import SheetConnection from 'sheet-connect/SheetConnection.astro';
 <SheetConnection
   prefix="cc"
   summary="Device only · Connect to keep your cards in your Google Sheet."
-  status="Connect your Google Sheet to keep your collection, costs and sales together."
+  about="Connect your Google Sheet to keep your collection, costs and sales together."
   storage="Cards from a connected Sheet stay in that Sheet. ChaseCard does not keep a copy on this device."
   question="Where should we keep your cards?"
   newName="My cards"
 >
-  <p slot="status" id="google-access" class="field-help" hidden>This browser no longer has access. Your Google account still lists the permission. You can <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener noreferrer">remove it in your Google account</a>, but photos you added may then no longer show in ChaseCard. They stay in your Drive.</p>
+  <p id="google-access" hidden>This browser no longer has access. Your Google account still lists the permission. You can <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener noreferrer">remove it in your Google account</a>, but photos you added may then no longer show in ChaseCard. They stay in your Drive.</p>
   <button slot="actions" id="cancel-change" class="cc-text-button" type="button" hidden>Cancel</button>
 </SheetConnection>
