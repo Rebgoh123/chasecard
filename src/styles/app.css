@@ -73,6 +73,8 @@ body { margin:0; }
 @container (max-width:480px) {
   .card-app .cc-header { display:grid; grid-template-columns:minmax(0,1fr) auto; padding:18px 18px 12px; gap:6px 10px; }
   .card-app .cc-brand { font-size:17px; }
+  /* The Sheet's name or the account needs the room, so the tagline steps aside. */
+  .card-app .cc-header:has(.sc-menu:not([hidden])) .cc-brand>span { display:none; }
   .card-app .cc-tabs { padding:0 18px; gap:8px; }
   .card-app .cc-tab { font-size:13px; gap:7px; }
   .card-app .cc-tab svg { width:16px; height:16px; }

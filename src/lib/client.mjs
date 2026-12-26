@@ -665,7 +665,7 @@ function openPanel(open) {
 async function showSetup() {
   const run = epoch, files = await sheets.list();
   if (run !== epoch) return;
-  choosing = !!workbook; showSheetChoices({ files, account: user.email, current: workbook?.id }); openPanel(true);
+  choosing = !!workbook; showSheetChoices({ files, current: workbook?.id }); openPanel(true);
 }
 function useToken(active, token) {
   $('google-session-status').hidden = saveSession({ ...token, accountId: user.id }, config.clientId);
@@ -752,7 +752,7 @@ $('choose-sheet').addEventListener('click', () => working(async () => {
 $('create-sheet-form').addEventListener('submit', event => { event.preventDefault(); void working(async () => {
   const run = epoch; $('sheet-setup-status').textContent = 'Creating your Sheet…';
   try { const next = await sheets.create($('sheet-name').value); if (run === epoch) finishConnection(next); }
-  finally { $('sheet-setup-status').textContent = `Signed in as ${user?.email}`; }
+  finally { $('sheet-setup-status').textContent = ''; }
 }); });
 $('move-button').addEventListener('click', () => working(async () => {
   // IDs are kept, so repeating this after a lost reply never adds a card twice.
@@ -779,7 +779,9 @@ function renderConnection() {
   // Reopening the remembered Sheet shows the menu too, so a refresh does not make the page jump.
   const shown = live || (!!sheets && busy && !!device.workbookId);
   if (!live) choosing = false;
-  menu.update({ shown, sheet: live ? workbook : null, account: user?.email || '', busy });
+  // Signed in with no Sheet yet: the menu shows the account instead.
+  const signedIn = !!sheets && !!user && !shown;
+  menu.update({ shown: shown || signedIn, sheet: live ? workbook : null, account: user?.email || '', choosing: signedIn, busy });
   $('sheet-connector').hidden = shown && !choosing; $('sheet-bar').hidden = choosing; $('cancel-change').hidden = !choosing; $('cancel-change').disabled = busy;
   $('connect-google').hidden = !!sheets; $('connect-google').disabled = busy || (!tokenClient && !googleLoadFailed && !loadSession(config.clientId));
   $('connect-google').textContent = busy ? 'Connecting…' : remembered() ? 'Reconnect' : 'Connect Google Sheet';
