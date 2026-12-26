@@ -16,9 +16,15 @@ export class FakeGoogle {
   }
   apply(request) {
     const [[kind, body]] = Object.entries(request), by = id => this.tabs.find(tab => tab.id === id);
-    if (kind === 'updateSheetProperties') by(body.properties.sheetId).title = body.properties.title;
-    if (kind === 'addSheet') this.tabs.push({ id: body.properties.sheetId, title: body.properties.title, rows: [] });
-    if (kind === 'updateCells') body.rows.forEach((row, offset) => { by(body.start.sheetId).rows[body.start.rowIndex + offset] = row.values.map(cell => cell.userEnteredValue); });
+    if (kind === 'updateSheetProperties') Object.assign(by(body.properties.sheetId), { title: body.properties.title, columns: body.properties.gridProperties.columnCount });
+    if (kind === 'appendDimension') by(body.sheetId).columns += body.length;
+    if (kind === 'insertDimension') {
+      const tab = by(body.range.sheetId), { startIndex } = body.range;
+      if (startIndex >= tab.columns) throw new Error('Column is past the edge of the grid.');
+      tab.columns++; for (const row of tab.rows) if (row.length > startIndex) row.splice(startIndex, 0, undefined);
+    }
+    if (kind === 'addSheet') this.tabs.push({ id: body.properties.sheetId, title: body.properties.title, columns: body.properties.gridProperties.columnCount, rows: [] });
+    if (kind === 'updateCells') body.rows.forEach((row, offset) => { const { rows } = by(body.start.sheetId), index = body.start.rowIndex + offset, cells = rows[index] ||= []; row.values.forEach((cell, at) => { cells[body.start.columnIndex + at] = cell.userEnteredValue; }); });
     if (kind === 'appendCells') by(body.sheetId).rows.push(...body.rows.map(row => row.values.map(cell => cell.userEnteredValue)));
     if (kind === 'deleteDimension') by(body.range.sheetId).rows.splice(body.range.startIndex, body.range.endIndex - body.range.startIndex);
   }
@@ -37,13 +43,13 @@ export class FakeGoogle {
       if (url.searchParams.get('alt') === 'media') { const photo = this.photos.get(url.pathname.split('/').pop()); return photo ? new Response(photo.blob) : new Response('', { status: 404 }); }
       if (body?.mimeType?.endsWith('.folder')) { this.folder = 'folder-1234567890'; return json({ id: this.folder }); }
       if (url.searchParams.get('q')?.includes('.folder')) return json({ files: this.folder ? [{ id: this.folder }] : [] });
-      if (options.method === 'POST') { this.title = body.name; this.tabs = [{ id: 0, title: 'Sheet1', rows: [] }]; return json({ id: this.id }); }
+      if (options.method === 'POST') { this.title = body.name; this.tabs = [{ id: 0, title: 'Sheet1', columns: 26, rows: [] }]; return json({ id: this.id }); }
       if (options.method === 'PATCH') { this.marked = true; return json({ id: this.id }); }
       if (url.searchParams.has('q')) return json({ files: this.marked ? [{ id: this.id, name: this.title }] : [] });
       return json({ id: this.id, name: this.title, mimeType: 'application/vnd.google-apps.spreadsheet', trashed: false, capabilities: { canEdit: true } });
     }
     if (url.pathname.endsWith(':batchUpdate')) { this.writes++; body.requests.forEach(request => this.apply(request)); return json({}); }
-    if (url.pathname.endsWith('/values:batchGet')) return json({ valueRanges: url.searchParams.getAll('ranges').map(range => { const tab = this.tab(/'(.+)'/.exec(range)[1]); return { values: tab.rows.map((_, index) => this.evaluate(tab, index)) }; }) });
-    return json({ spreadsheetId: this.id, properties: { title: this.title }, sheets: this.tabs.map(tab => ({ properties: { sheetId: tab.id, title: tab.title, gridProperties: { rowCount: 1000 } } })) });
+    if (url.pathname.endsWith('/values:batchGet')) return json({ valueRanges: url.searchParams.getAll('ranges').map(range => { const tab = this.tab(/'(.+)'/.exec(range)[1]), last = /:([A-Z])$/.exec(range)?.[1], width = last ? last.charCodeAt(0) - 64 : tab.columns; if (width > tab.columns) throw new Error('Range exceeds grid limits.'); return { values: tab.rows.map((_, index) => this.evaluate(tab, index).slice(0, width)) }; }) });
+    return json({ spreadsheetId: this.id, properties: { title: this.title }, sheets: this.tabs.map(tab => ({ properties: { sheetId: tab.id, title: tab.title, gridProperties: { rowCount: 1000, columnCount: tab.columns } } })) });
   };
 }

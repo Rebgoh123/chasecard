@@ -1,6 +1,6 @@
 ---
 import Icon from './Icon.astro';
-import { FINISHES, GRADERS, STATUSES } from '../lib/cards.mjs';
+import { FINISHES, GRADERS, LANGUAGES, STATUSES } from '../lib/cards.mjs';
 const amount = { type: 'text', inputmode: 'decimal', placeholder: '0.00', autocomplete: 'off' } as const;
 ---
 <dialog id="card-dialog" class="cc-dialog cc-card-dialog" aria-labelledby="card-heading">
@@ -9,7 +9,7 @@ const amount = { type: 'text', inputmode: 'decimal', placeholder: '0.00', autoco
     <div id="lookup" class="cc-lookup">
       <label for="card-search">Find a card (optional)</label>
       <input id="card-search" type="search" placeholder="e.g. Charizard ex 199, XY143 or Lugia 1st edition" autocomplete="off" enterkeyhint="search" />
-      <p id="search-status" class="field-help" role="status">Fills in the picture, set and number. English cards only; type anything else in below.</p>
+      <p id="search-status" class="field-help" role="status">Fills in the picture, set and number. Covers English, Japanese and Indonesian cards.</p>
       <ul id="search-results" class="cc-results"></ul>
     </div>
     <div id="photo-field" class="cc-photo"><button id="photo-open" class="cc-photo-frame" type="button" aria-label="Show a bigger picture" disabled><Icon name="photo" /><img id="photo-image" alt="" referrerpolicy="no-referrer" hidden /></button>
@@ -25,6 +25,7 @@ const amount = { type: 'text', inputmode: 'decimal', placeholder: '0.00', autoco
       <div><label for="f-number">Card number</label><input id="f-number" maxlength="30" autocomplete="off" /></div>
       <div><label for="f-finish">Finish</label><select id="f-finish">{FINISHES.map(finish => <option>{finish}</option>)}</select></div>
       <div><label for="f-stamp">Stamp</label><select id="f-stamp"></select></div>
+      <div><label for="f-language">Language</label><select id="f-language"><option value="">English</option>{LANGUAGES.map(language => <option>{language}</option>)}</select></div>
       <div><label for="f-status">Status</label><select id="f-status">{STATUSES.map(status => <option>{status}</option>)}</select></div>
       <div><label for="f-grader">Graded by</label><select id="f-grader"><option value="">Not graded</option>{GRADERS.map(grader => <option>{grader}</option>)}</select></div>
       <div id="grade-field"><label for="f-grade">Grade</label><input id="f-grade" maxlength="20" placeholder="e.g. 10" autocomplete="off" /></div>
@@ -53,7 +54,7 @@ const amount = { type: 'text', inputmode: 'decimal', placeholder: '0.00', autoco
     <p id="quantity-help" class="field-help" hidden>Enter totals for all copies. To sell only some, reduce the quantity and costs here, then add the sold copies as their own entry.</p>
     <div class="cc-notes-field"><label for="f-notes">Notes</label><textarea id="f-notes" rows="2" maxlength="1000"></textarea></div>
     <div id="form-error" class="notice" role="alert" hidden><span></span><button class="cc-text-button" type="button" data-reconnect hidden>Reconnect Google</button></div>
-    <div class="sheet-actions cc-form-actions"><button class="cc-button" type="button" data-close>Cancel</button><button id="save-card" class="cc-button cc-primary" type="submit">Save card</button></div>
+    <div class="sheet-actions cc-form-actions"><button id="delete-card" class="cc-text-button cc-danger-text" type="button" aria-label="Delete card" hidden><Icon name="trash" />Delete</button><button class="cc-button" type="button" data-close>Cancel</button><button id="save-card" class="cc-button cc-primary" type="submit">Save card</button></div>
   </form>
 </dialog>
 <dialog id="picture-dialog" class="cc-dialog cc-picture-dialog" aria-labelledby="picture-name">

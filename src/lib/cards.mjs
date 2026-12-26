@@ -3,6 +3,8 @@ export const GRADERS = ['PSA', 'BGS', 'CGC', 'SGC', 'TAG', 'ACE', 'ARS', 'Other'
 export const FINISHES = ['Normal', 'Holo', 'Unlimited holo', 'Double holo', 'Reverse holo', '1st edition'];
 /** Stamps to choose from for any card. The card database adds the ones it knows for a linked card. */
 export const STAMPED = 'Stamped', STAMPS = [STAMPED, 'Prerelease', 'Staff', 'Pokémon Center'];
+/** English cards have no language saved, so cards from before languages were added count as English. */
+export const LANGUAGES = ['Japanese', 'Indonesian'];
 export const MARKET = 'Market', MANUAL = 'Manual';
 const MAX_CENTS = 100_000_000_00;
 const text = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -53,6 +55,7 @@ export function normalizeCard(raw) {
     grade: text(raw.grade, 20), set: text(raw.set, 120), number: text(raw.number, 30),
     finish: FINISHES.find(finish => finish.toLowerCase() === text(raw.finish, 20).toLowerCase()) || 'Normal',
     stamp: text(String(raw.stamp ?? '').replaceAll('·', ' '), 60),
+    language: LANGUAGES.find(language => language.toLowerCase() === text(raw.language, 20).toLowerCase()) || '',
     boughtOn: toDate(raw.boughtOn), soldOn: toDate(raw.soldOn),
     valueSource: raw.valueSource === MARKET && cardId ? MARKET : MANUAL,
     valuedOn: toDate(raw.valuedOn), cardId,
@@ -130,7 +133,7 @@ export const sameCard = (a, b) => JSON.stringify({ ...normalizeCard(a), id: '' }
 
 const searchable = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 function contains(card, words) {
-  const all = searchable(`${card.name} ${card.set} ${card.number} ${gradeLabel(card)} ${card.finish} ${stampLabel(card)} ${card.notes}`);
+  const all = searchable(`${card.name} ${card.set} ${card.number} ${gradeLabel(card)} ${card.finish} ${stampLabel(card)} ${card.language} ${card.notes}`);
   return words.every(word => all.includes(word));
 }
 export function filterCards(cards, { query = '', status = 'All', sort = 'recent' } = {}) {

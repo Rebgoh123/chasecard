@@ -182,3 +182,23 @@ test('keeps the stamp in the Finish column, and reads older rows without one', a
   const edited = await sheets.save(book.id, [{ base: next.cards[0], card: { ...stamped, stamp: '' } }]);
   assert.equal(edited.cards[0].stamp, ''); assert.equal(edited.cards[0].finish, 'Holo');
 });
+
+test('adds the Language column to an older Sheet, keeping its cards and any column of your own', async () => {
+  for (const own of [false, true]) {
+    const { google, sheets, book } = await setup(), saved = card({ purchase: 100, value: 500 });
+    await sheets.save(book.id, [{ base: null, card: saved }]);
+    const tab = google.tab('Cards'), Z = 25;
+    // As ChaseCard made it before languages, perhaps with a column the person added at the end.
+    tab.columns = own ? 26 : 25;
+    tab.rows = tab.rows.map((row, index) => [...row.slice(0, Z), ...(own ? [{ stringValue: index ? 'Japanese' : 'My binder' }] : [])]);
+    const before = structuredClone(tab.rows), reopened = new CardSheets({ token: 'token', expiresAt: Date.now() + 60000, fetcher: google.fetch }), writes = google.writes;
+    let next = await reopened.load(book.id);
+    assert.deepEqual(next.cards, [saved]); assert.equal(google.writes, writes + 1); assert.equal(tab.columns, own ? 27 : 26);
+    assert.deepEqual(tab.rows.map(row => row.slice(0, Z)), before.map(row => row.slice(0, Z)));
+    if (own) assert.deepEqual(tab.rows.map(row => row[Z + 1]), before.map(row => row[Z]));
+    const japanese = card({ language: 'Japanese' });
+    next = await reopened.save(book.id, [{ base: null, card: japanese }]);
+    assert.deepEqual(next.cards, [saved, japanese]); assert.equal(google.writes, writes + 2);
+    assert.deepEqual(tab.rows[2][Z], { stringValue: 'Japanese' });
+  }
+});

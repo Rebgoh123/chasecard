@@ -9,6 +9,7 @@ export const MESSAGE_FIELDS = {
   set: { label: 'Set', value: card => card.set },
   number: { label: 'Card number', value: card => card.number && `#${card.number}` },
   finish: { label: 'Finish', value: card => [card.finish === 'Normal' ? '' : card.finish, stampLabel(card)].filter(Boolean).join(', ') },
+  language: { label: 'Language', value: card => card.language },
   quantity: { label: 'Quantity', value: card => card.quantity > 1 ? String(card.quantity) : '' },
   price: { label: 'Price', value: card => price(card) === null ? '' : money(price(card)) },
 };
@@ -18,6 +19,7 @@ export const DEFAULT_TEMPLATE = `Hi! Here are the card details:
 Grade: {grade}
 Set: {set} {number}
 Finish: {finish}
+Language: {language}
 Quantity: {quantity}
 Price: {price}`;
 

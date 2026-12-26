@@ -38,7 +38,8 @@ You can also use it without Google. Cards are then saved only in that browser.
 - A pending sale is sold but not paid for. It counts as held, at the agreed price, until you mark it sold.
 - Amounts are in SGD and cover every copy in an entry.
 - Market prices come from [TCGdex](https://tcgdex.dev) and are for ungraded, near mint cards. Select **Update market prices** to refresh them. Graded cards need your own estimate.
-- Card search covers English cards. Type in anything else by hand.
+- Card search covers English, Japanese and Indonesian cards. A flag marks the last two. Japanese Trainer cards need their Japanese name, or the set code and number printed on the card, such as SV2a 173.
+- There are no market prices for Indonesian cards, so type in your own estimate.
 - You can edit, sort, add or delete rows in the Sheet. Keep the column headings and tabs as they are.
 
 ## Run it

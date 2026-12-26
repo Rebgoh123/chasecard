@@ -1,5 +1,5 @@
 import { MANUAL, MARKET, STAMPS, filterCards, fromCents, gradeLabel, holdingValue, isGraded, isPending, isPhoto, isSold, money, normalizeCard, normalizeRefund, percent, profit, roi, signedMoney, snapshot, stampLabel, summarize, toCents, today, totalCost, upsertHistory, validateCard } from './cards.mjs';
-import { findCards, finishesOf, getCard, getRates, lookupQueries, marketPrice, matchVersion, setNames, stampsOf, versionDetails, versionsOf } from './prices.mjs';
+import { cardKey, findCards, finishesOf, getCard, getRates, lookupQueries, marketPrice, matchVersion, setNames, stampsOf, versionDetails, versionsOf } from './prices.mjs';
 import { clearSession, loadDevice, loadSession, saveDevice, saveSession } from './storage.mjs';
 import { sheetDetails, sheetMenu, showSheetChoices } from 'sheet-connect';
 import { CardSheets } from './sheets.mjs';
@@ -11,7 +11,7 @@ import { drawChart } from './chart.mjs';
 
 const $ = id => document.getElementById(id);
 const config = JSON.parse($('google-config').textContent);
-const PAGE = 50;
+const PAGE = 100;
 let device = loadDevice();
 let sheets = null, workbook = null, user = null, tokenClient = null, epoch = 0, busy = false, expiryTimer;
 let googleUnavailable = false, googleLoadFailed = false, checking = false;
@@ -115,10 +115,15 @@ function renderStats(total) {
 }
 // A steady colour for cards without a picture, so each keeps its own look.
 const tint = name => [...name].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)) % 997, 7) % 6;
-/** Number, finish and stamp, each in its own colour. */
-const chips = (card, plain = false) => [['number', card.number && `#${card.number}`], ['finish', card.finish === 'Normal' && !plain ? '' : card.finish], ['stamp', stampLabel(card)]].filter(([, label]) => label).map(([kind, label]) => {
-  const chip = Object.assign(document.createElement('span'), { className: 'cc-chip', textContent: label }); chip.dataset.kind = kind; return chip;
+/** Number, finish and stamp, each in its own colour, then a flag for a card that is not in English. */
+const chips = (card, plain = false) => [['number', card.number && `#${card.number}`], ['finish', card.finish === 'Normal' && !plain ? '' : card.finish], ['stamp', stampLabel(card)], ['language', card.language]].filter(([, label]) => label).map(([kind, label]) => {
+  const chip = document.createElement('span'); chip.dataset.kind = kind;
+  // Drawn, because Windows shows flag emoji as letters.
+  if (kind === 'language') { chip.className = 'cc-flag'; chip.dataset.language = chip.title = label; chip.setAttribute('role', 'img'); chip.setAttribute('aria-label', label); }
+  else { chip.className = 'cc-chip'; chip.textContent = label; }
+  return chip;
 });
+const chipText = chip => chip.textContent || chip.title;
 function cardTile(card) {
   const item = $('card-row').content.firstElementChild.cloneNode(true), sold = isSold(card), pending = isPending(card), gain = profit(card), rate = roi(card);
   const find = selector => item.querySelector(selector), art = find('.cc-art'), image = find('img'), grade = find('.cc-grade'), tag = find('.cc-status-tag');
@@ -139,7 +144,7 @@ function cardTile(card) {
   find('.cc-find-picture').hidden = !!card.image || !!card.cardId;
   for (const button of item.querySelectorAll('button')) {
     button.dataset.id = card.id;
-    const label = { edit: 'Edit', find: 'Find picture', sell: 'Mark sold', share: 'Share', delete: 'Delete' }[button.dataset.action];
+    const label = { edit: 'Edit', find: 'Find picture', sell: 'Mark sold', share: 'Share' }[button.dataset.action];
     button.setAttribute('aria-label', button.dataset.action === 'edit' ? `Edit ${card.name}${isGraded(card) ? `, ${gradeLabel(card)}` : ''}, ${card.status}` : `${label}: ${card.name}`);
     if (button.dataset.action !== 'edit') button.title = label;
     if (button.dataset.action === 'sell' && sold) button.style.visibility = 'hidden';
@@ -173,7 +178,7 @@ $('card-list').addEventListener('click', event => {
   const button = event.target.closest('button'), card = button && cards().find(item => item.id === button.dataset.id);
   if (card && button.dataset.action === 'share') { openShare(card); return; }
   if (!card || !canEdit()) return;
-  if (button.dataset.action === 'delete') openDelete(card); else openForm(card, button.dataset.action === 'sell');
+  openForm(card, button.dataset.action === 'sell');
   if (button.dataset.action === 'find') void findPicture(card);
 });
 
@@ -244,7 +249,7 @@ new ResizeObserver(() => { if (history().length > 1 && !$('reports-panel').hidde
 
 /* ---------- Add and edit ---------- */
 const AMOUNTS = ['purchase', 'grading', 'other', 'value', 'sold', 'fees'];
-const TEXTS = ['name', 'quantity', 'set', 'number', 'finish', 'stamp', 'status', 'grader', 'grade', 'boughtOn', 'soldOn', 'notes'];
+const TEXTS = ['name', 'quantity', 'set', 'number', 'finish', 'stamp', 'language', 'status', 'grader', 'grade', 'boughtOn', 'soldOn', 'notes'];
 const LABELS = { purchase: 'Purchase', grading: 'Grading', other: 'Other costs', value: 'Est. current value', sold: 'Sold price', fees: 'Selling fees' };
 
 function showStamps(chosen, details) {
@@ -264,14 +269,14 @@ function openForm(card = null, selling = false) {
   $('card-search').value = ''; $('search-results').replaceChildren(); $('form-error').hidden = true; 
   // Marking a card sold only asks about the sale. Everything else is kept as it is.
   for (const id of ['lookup', 'photo-field', 'main-fields', 'cost-fields']) $(id).hidden = selling;
-  $('selling-card').hidden = !selling;
+  $('selling-card').hidden = !selling; $('delete-card').hidden = !card || selling;
   if (selling) { const [name, detail] = $('selling-card').children; name.textContent = card.name; detail.textContent = [gradeLabel(card), card.quantity > 1 ? `All ${card.quantity} copies` : '', `Cost ${money(totalCost(card))}`].filter(Boolean).join(' · '); }
   $('search-status').textContent = SEARCH_HELP;
   updateForm(); $('card-dialog').showModal(); if (!selling) void setNames();
   $(selling ? 'f-sold' : card ? 'f-name' : 'card-search').focus();
   // The database may know this card's own stamps. Without them the usual list still works.
   const session = editing;
-  if (source.cardId && !selling) getCard(source.cardId).then(details => { if (session === editing && session.linked.cardId === details.id) { session.details = details; showStamps($('f-stamp').value, details); } }, () => {});
+  if (source.cardId && !selling) getCard({ id: source.cardId, language: source.language }).then(details => { if (session === editing && session.linked.cardId === details.id) { session.details = details; showStamps($('f-stamp').value, details); } }, () => {});
 }
 function readForm() {
   const raw = Object.fromEntries(TEXTS.map(key => [key, $(`f-${key}`).value])), errors = [];
@@ -290,6 +295,7 @@ function readForm() {
   const card = normalizeCard({ ...raw, ...editing.linked, ...(editing.photo ? { image: editing.photo.image } : {}), id: editing.id, valueSource: source, valuedOn });
   return { card, errors: [...errors, ...validateCard(card)] };
 }
+const NO_INDONESIAN_PRICE = 'There is no market price for Indonesian cards. Type in what yours is worth.';
 function updateForm() {
   if (!editing) return;
   const { card } = readForm(), preview = card || normalizeCard({ ...Object.fromEntries(AMOUNTS.map(key => [key, toCents($(`f-${key}`).value) || null])), name: 'new', status: $('f-status').value });
@@ -302,9 +308,10 @@ function updateForm() {
   $('form-total').textContent = money(totalCost(preview));
   const gain = profit(preview), rate = roi(preview);
   $('form-profit').textContent = !sold || gain === null ? '—' : `${signedMoney(gain)}${rate === null ? '' : ` (${percent(rate)})`}`;
-  $('use-market').hidden = !linked || graded;
+  const priced = $('f-language').value !== 'Indonesian';
+  $('use-market').hidden = !linked || graded || !priced;
   $('value-help').textContent = graded ? 'Market prices are for ungraded cards, so enter your own estimate for this grade.'
-    : editing.priceNote || (linked ? 'Use the market price to keep this updated, or type your own estimate.' : 'Type your own estimate, or find the card above to use its market price.');
+    : linked && !priced ? NO_INDONESIAN_PRICE : editing.priceNote || (linked ? 'Use the market price to keep this updated, or type your own estimate.' : 'Type your own estimate, or find the card above to use its market price.');
   $('linked-card').hidden = !linked || editing.selling;
   const picture = $('photo-image');
   if (editing.photo?.url) { picture.removeAttribute('srcset'); picture.src = editing.photo.url; picture.hidden = false; }
@@ -313,7 +320,7 @@ function updateForm() {
   $('take-photo').disabled = $('choose-photo').disabled = busy || !workbook; $('remove-photo').hidden = !editing.photo; $('remove-photo').disabled = busy;
   $('photo-help').textContent = editing.photoNote || (workbook ? 'Kept privately in your Google Drive.' : 'Connect your Google Sheet to add your own photo.');
   $('linked-text').textContent = 'Linked to the card database';
-  for (const button of document.querySelectorAll('dialog button[type=submit], #confirm-delete')) button.disabled = busy;
+  for (const button of document.querySelectorAll('dialog button[type=submit], #confirm-delete, #delete-card')) button.disabled = busy;
   $('save-card').textContent = busy ? 'Saving…' : 'Save card';
 }
 $('card-form').addEventListener('input', event => {
@@ -322,7 +329,7 @@ $('card-form').addEventListener('input', event => {
 });
 for (const id of ['f-finish', 'f-stamp', 'f-quantity']) $(id).addEventListener('change', () => { if (editing.source === MARKET && $('f-value').value === editing.valueText) void applyMarket(); });
 
-const SEARCH_HELP = 'Fills in the picture, set and number. English cards only; type anything else in below.', SEARCH_DELAY = 400;
+const SEARCH_HELP = 'Fills in the picture, set and number. Covers English, Japanese and Indonesian cards.', SEARCH_DELAY = 400;
 let searchTimer;
 /** Looks a saved card up by what is already known, showing the first search that finds anything. */
 async function findPicture(card) {
@@ -348,32 +355,41 @@ async function runSearch() {
     const wanted = await findCards(query), { results } = wanted;
     if (session !== editing || token !== session.token) return;
     const version = [wanted.finish?.toLowerCase(), wanted.stamp && (wanted.stamp === 'Stamped' ? 'stamped' : stampLabel(wanted))].filter(Boolean).join(', ');
-    const found = new Map(), message = results.length ? version ? `${wanted.listed ? `Showing cards listed as ${version}${wanted.more ? ', from the first 24 matches. Add the card number to narrow it down' : ''}.` : `The database lists none of these as ${version}, so check your card.`}` : (results.length === 24 ? 'Showing the first 24. Search with both the name and card number to narrow it down.' : 'Choose your exact version to fill in the details.') : 'No matches. Check the spelling, or type the card in below.';
+    const found = new Map(), message = results.length ? version ? `${wanted.listed ? `Showing cards listed as ${version}${wanted.more ? ', from the first 150 matches. Add the card number to narrow it down' : ''}.` : `The database lists none of these as ${version}, so check your card.`}` : `${plural(results.length, 'card')} found. Choose your exact version to fill in the details.` : 'No matches. Check the spelling, or type the card in below.';
     // The first few arrive with their versions, so nothing moves under a tap. The rest open out as they are scrolled to.
-    await Promise.race([Promise.all(results.slice(0, FIRST).map(result => versionDetails(result.id).then(card => found.set(result.id, card), () => {}))), new Promise(done => setTimeout(done, 3000))]);
+    await Promise.race([Promise.all(results.slice(0, FIRST).map(result => versionDetails(result).then(card => found.set(result, card), () => {}))), new Promise(done => setTimeout(done, 3000))]);
     if (session !== editing || token !== session.token) return;
     $('search-status').textContent = message;
     inView.disconnect();
-    $('search-results').replaceChildren(...results.flatMap(result => {
-      const card = found.get(result.id);
+    const draw = result => {
+      const card = found.get(result);
       if (card) return versionItems(result, card, wanted);
       const item = resultItem(result, wanted);
-      showing.set(item, async () => { try { item.replaceWith(...versionItems(result, await versionDetails(result.id), wanted)); } catch { /* The card can still be chosen. */ } });
+      showing.set(item, async () => { try { item.replaceWith(...versionItems(result, await versionDetails(result), wanted)); } catch { /* The card can still be chosen. */ } });
       inView.observe(item); return item;
-    }));
+    };
+    // Every match is listed. A long list grows as it is scrolled, so it never slows the page down.
+    const grow = from => {
+      const end = document.createElement('li'); end.className = 'cc-results-end';
+      $('search-results').append(...results.slice(from, from + PAGE).flatMap(draw));
+      if (results.length <= from + PAGE) return;
+      showing.set(end, () => { end.remove(); grow(from + PAGE); }); $('search-results').append(end); inView.observe(end);
+    };
+    $('search-results').replaceChildren(); $('search-results').scrollTop = 0; grow(0);
   } catch (error) { if (session === editing && token === session.token) { $('search-status').textContent = error.message; $('search-results').replaceChildren(); } }
 }
 /** One search result: a card, or one version of it. */
 function resultItem(result, version, exact = false) {
   const item = document.createElement('li'), button = document.createElement('button'), zoom = document.createElement('button'), image = document.createElement('img'), name = document.createElement('strong'), detail = document.createElement('small'), marks = document.createElement('span');
-  const labels = chips({ number: result.number, finish: exact ? version.finish : 'Normal', stamp: exact ? version.stamp : '' }, exact);
-  const label = [result.name, ...labels.map(chip => chip.textContent)].join(' ');
+  const labels = chips({ number: result.number, finish: exact ? version.finish : 'Normal', stamp: exact ? version.stamp : '', language: result.language }, exact);
+  const label = [result.name, ...labels.map(chipText)].join(' ');
   button.type = zoom.type = 'button'; button.className = 'cc-result-pick'; zoom.className = 'cc-result-picture'; zoom.setAttribute('aria-label', `Show a bigger picture of ${label}`);
   image.alt = ''; image.width = 64; image.height = 89; image.loading = 'lazy'; image.referrerPolicy = 'no-referrer';
   if (result.image) image.src = `${result.image}/low.webp`; else zoom.hidden = true;
-  zoom.append(image); zoom.addEventListener('click', () => showLarge(result.name, [detail.textContent, ...labels.map(chip => chip.textContent)].filter(Boolean).join(' · '), image.src, `${result.image}/high.webp`, () => pick(result, version)));
+  zoom.append(image); zoom.addEventListener('click', () => showLarge(result.name, [detail.textContent, ...labels.map(chipText)].filter(Boolean).join(' · '), image.src, `${result.image}/high.webp`, () => pick(result, version)));
   name.textContent = result.name; marks.className = 'cc-tags'; marks.append(...labels);
-  void setNames().then(names => { if (names.has(result.setId)) detail.textContent = names.get(result.setId); });
+  // Japanese set names are hard to look up, so the code printed on the card is shown too.
+  void setNames(result.language).then(names => { if (names.has(result.setId)) detail.textContent = [names.get(result.setId), result.language === 'Japanese' ? result.setId : ''].filter(Boolean).join(' · '); });
   button.append(name, detail, marks); button.addEventListener('click', () => pick(result, version)); item.append(zoom, button); return item;
 }
 /** Each version as its own result. A search for one finish or stamp shows only the versions that match it. */
@@ -403,11 +419,12 @@ async function pick(result, wanted) {
   const session = editing, token = ++session.token;
   $('search-status').textContent = 'Loading card…';
   try {
-    const details = await getCard(result.id);
+    const details = await getCard(result);
     if (session !== editing || token !== session.token) return;
     session.details = details; session.linked = { cardId: details.id, image: details.image || '' };
     // Keep the name already chosen for a saved card.
-    if (!session.base) $('f-name').value = details.name;
+    if (!session.base) $('f-name').value = result.name;
+    $('f-language').value = result.language;
     $('f-set').value = details.set?.name || ''; $('f-number').value = details.localId;
     const version = matchVersion(details, wanted);
     showStamps(version.stamp ?? $('f-stamp').value, details);
@@ -415,7 +432,7 @@ async function pick(result, wanted) {
     // A finish saved earlier, or one the database does not list, is the person's own choice.
     if (version.finish) $('f-finish').value = version.finish;
     else if (!finishes.includes(finish) && finish !== 'Double holo' && !(session.base && finish !== 'Normal')) $('f-finish').value = finishes[0];
-    $('search-results').replaceChildren(); $('search-status').textContent = `Filled in ${details.name} from ${details.set?.name || 'the card database'}.${details.image ? '' : ' It has no picture there, so add your own photo.'}${wanted.finish && !version.finish ? ` The database lists no ${wanted.finish.toLowerCase()} version, so check the finish.` : ''}`;
+    $('search-results').replaceChildren(); $('search-status').textContent = `Filled in ${result.name} from ${details.set?.name || 'the card database'}.${details.image ? '' : ' It has no picture there, so add your own photo.'}${wanted.finish && !version.finish ? ` The database lists no ${wanted.finish.toLowerCase()} version, so check the finish.` : ''}`;
     updateForm();
     if (!$('f-grader').value && !$('value-fields').hidden && (!$('f-value').value || session.source === MARKET)) await applyMarket();
     $('f-purchase').focus();
@@ -426,7 +443,7 @@ async function applyMarket() {
   if (!session.linked.cardId || $('f-grader').value) return;
   $('use-market').disabled = true; session.priceNote = 'Getting the market price…'; updateForm();
   try {
-    if (session.details?.id !== session.linked.cardId) session.details = await getCard(session.linked.cardId);
+    if (session.details?.id !== session.linked.cardId) session.details = await getCard({ id: session.linked.cardId, language: $('f-language').value });
     const price = marketPrice(session.details, finish, await getRates(), stamp);
     // A finish, stamp or quantity changed meanwhile has its own lookup.
     if (session !== editing || finish !== $('f-finish').value || stamp !== $('f-stamp').value || quantity !== (Number($('f-quantity').value) || 1)) return;
@@ -436,7 +453,7 @@ async function applyMarket() {
     } else {
       // Never leave another finish's market price behind. An amount the person typed stays.
       if (session.source === MARKET && $('f-value').value === session.valueText) $('f-value').value = session.valueText = '';
-      session.priceNote = `No market price for the ${stamp ? 'stamped ' : ''}${finish.toLowerCase()} version. Type your own estimate.`;
+      session.priceNote = session.details.language === 'Indonesian' ? NO_INDONESIAN_PRICE : `No market price for the ${stamp ? 'stamped ' : ''}${finish.toLowerCase()} version. Type your own estimate.`;
     }
   } catch (error) { session.priceNote = error.message; }
   finally { if (session === editing) { $('use-market').disabled = false; updateForm(); } }
@@ -444,7 +461,10 @@ async function applyMarket() {
 $('use-market').addEventListener('click', applyMarket);
 $('card-search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, SEARCH_DELAY); });
 $('card-search').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); void runSearch(); } });
-$('unlink-card').addEventListener('click', () => { editing.linked = { cardId: '', image: '' }; editing.source = MANUAL; editing.details = null; editing.priceNote = ''; updateForm(); });
+function unlink(note = '') { editing.linked = { cardId: '', image: '' }; editing.source = MANUAL; editing.details = null; editing.priceNote = note; updateForm(); }
+$('unlink-card').addEventListener('click', () => unlink());
+// The linked card, with its picture and price, is only right for the language it was found in.
+$('f-language').addEventListener('change', () => { if (editing.linked.cardId) unlink('The language changed, so the picture and price link was removed. Search above to find this version.'); });
 $('card-form').addEventListener('submit', async event => {
   event.preventDefault();
   const session = editing, { card, errors } = readForm(), base = session.base;
@@ -485,7 +505,7 @@ $('remove-photo').addEventListener('click', async () => {
   session.photo = null; session.photoNote = ''; updateForm();
   // Go back to the card database's picture, if there is one.
   if (!session.linked.cardId || session.linked.image) return;
-  try { const details = await getCard(session.linked.cardId); if (session === editing && session.linked.cardId === details.id) { session.linked.image = details.image || ''; updateForm(); } } catch { /* It stays without a picture. */ }
+  try { const details = await getCard({ id: session.linked.cardId, language: $('f-language').value }); if (session === editing && session.linked.cardId === details.id) { session.linked.image = details.image || ''; updateForm(); } } catch { /* It stays without a picture. */ }
 });
 let camera = null;
 $('take-photo').addEventListener('click', async () => {
@@ -573,9 +593,10 @@ function openDelete(item, refund = false) {
   $('delete-text').textContent = `${refund ? `This ${money(item.amount)} refund` : `“${item.name}”`} will be removed ${workbook ? 'from your Sheet. You can get it back from the Sheet’s version history in Google Sheets.' : 'from this browser. This cannot be undone.'}`;
   $('delete-dialog').showModal();
 }
+$('delete-card').addEventListener('click', () => { if (canEdit()) openDelete(editing.base); });
 $('confirm-delete').addEventListener('click', async () => {
   const { item, refund, name } = deleting; $('delete-error').hidden = true;
-  if (await working(() => commit([refund ? { base: item, refund: null } : { base: item, card: null }]), dialogError('delete-error'))) { $('delete-dialog').close(); feedback(`Deleted ${name}.`); }
+  if (await working(() => commit([refund ? { base: item, refund: null } : { base: item, card: null }]), dialogError('delete-error'))) { $('delete-dialog').close(); if (!refund) $('card-dialog').close(); feedback(`Deleted ${name}.`); }
 });
 
 $('add-card').addEventListener('click', () => { if (canEdit()) openForm(); });
@@ -583,17 +604,17 @@ $('add-card').addEventListener('click', () => { if (canEdit()) openForm(); });
 /* ---------- Market prices ---------- */
 const refreshable = card => card.valueSource === MARKET && !!card.cardId && !isSold(card) && !isPending(card) && !isGraded(card);
 $('update-prices').addEventListener('click', () => working(async () => {
-  const list = cards().filter(refreshable), rates = await getRates(), ids = [...new Set(list.map(card => card.cardId))], details = new Map();
+  const list = cards().filter(refreshable), rates = await getRates(), linked = card => cardKey({ id: card.cardId, language: card.language }), ids = [...new Map(list.map(card => [linked(card), { id: card.cardId, language: card.language }])).values()], details = new Map();
   let failed = 0;
   const queue = [...ids];
-  await Promise.all(Array.from({ length: 5 }, async () => { for (let id; (id = queue.shift());) { try { details.set(id, await getCard(id)); } catch { failed++; } const done = details.size + failed; if (ids.length > 20 && done % 10 === 0) feedback(`Checking prices: ${done} of ${ids.length}…`); } }));
+  await Promise.all(Array.from({ length: 5 }, async () => { for (let id; (id = queue.shift());) { try { details.set(cardKey(id), await getCard(id)); } catch { failed++; } const done = details.size + failed; if (ids.length > 20 && done % 10 === 0) feedback(`Checking prices: ${done} of ${ids.length}…`); } }));
   feedback('');
   if (!details.size) throw new Error('Card prices could not be reached. Your saved values are unchanged.');
   const changes = [];
   let missing = 0;
   for (const card of list) {
-    if (!details.has(card.cardId)) continue;
-    const price = marketPrice(details.get(card.cardId), card.finish, rates, card.stamp);
+    if (!details.has(linked(card))) continue;
+    const price = marketPrice(details.get(linked(card)), card.finish, rates, card.stamp);
     if (!price) { missing++; continue; }
     changes.push({ base: card, card: { ...card, id: /^row-/.test(card.id) ? crypto.randomUUID() : card.id, value: price.cents * card.quantity, valuedOn: today() } });
   }

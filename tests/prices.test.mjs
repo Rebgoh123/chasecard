@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeCard } from '../src/lib/cards.mjs';
-import { findCards, finishesOf, lookupQueries, marketPrice, matchVersion, searchCards, splitSearch, splitWords, stampsOf, versionsOf } from '../src/lib/prices.mjs';
+import { findCards, finishesOf, lookupQueries, marketPrice, matchVersion, searchAll, searchCards, splitSearch, splitWords, stampsOf, versionsOf } from '../src/lib/prices.mjs';
+import { englishName, hasTerm, japaneseTerms } from '../src/lib/japanese.mjs';
 
 const rates = { USD: 0.8, EUR: 0.5 };
 const card = { variants: { normal: true, reverse: true }, pricing: { tcgplayer: { normal: { marketPrice: 4 } }, cardmarket: { trend: 9, 'trend-holo': 2 } } };
@@ -17,7 +18,7 @@ test('search understands card numbers and leaves out digital cards', async () =>
   assert.deepEqual(splitSearch('charizard ex 199/165'), { name: 'charizard ex', prefix: '', number: '199' }); assert.deepEqual(splitSearch('Porygon2'), { name: 'Porygon2', prefix: '', number: '' });
   const list = [{ id: 'svp-085', localId: '085', name: 'Pikachu' }, { id: 'A1-085', localId: '085', name: 'Pikachu' }, { id: 'x-2', localId: '2', name: 'Pikachu' }];
   const found = await searchCards('pikachu 85', async () => new Response(JSON.stringify(list)));
-  assert.deepEqual(found, [{ id: 'svp-085', name: 'Pikachu', number: '085', setId: 'svp', image: '' }]);
+  assert.deepEqual(found, [{ id: 'svp-085', name: 'Pikachu', number: '085', setId: 'svp', image: '', language: '' }]);
 });
 test('search understands promo numbers with letters', async () => {
   const list = [{ id: 'xyp-XY143', localId: 'XY143', name: 'Magikarp' }, { id: 'smp-SM143', localId: 'SM143', name: 'Magikarp' }, { id: 'svp-143', localId: '143', name: 'Magikarp' }, { id: 'swshp-SWSH039', localId: 'SWSH039', name: 'Magikarp' }];
@@ -80,4 +81,29 @@ test('lists every finish and stamped version of a card', () => {
   assert.deepEqual(versionsOf(magikarp).map(item => item.finish), ['Unlimited holo', '1st edition', 'Double holo']);
   const pikachu = { id: 'x-1', variants: { normal: true, reverse: true }, variants_detailed: [{ type: 'normal' }, { type: 'reverse' }, { type: 'normal', stamp: ['snowflake'] }] };
   assert.deepEqual(versionsOf(pikachu), [{ finish: 'Normal', stamp: '' }, { finish: 'Reverse holo', stamp: '' }, { finish: 'Normal', stamp: 'Snowflake' }]);
+});
+
+test('one search finds English, Japanese and Indonesian cards, which take turns', async () => {
+  const cards = { en: [{ id: 'sv03.5-173', localId: '173', name: 'Pikachu', image: 'https://assets.tcgdex.net/en/a' }], ja: [{ id: 'SV2a-173', localId: '173', name: 'ピカチュウ', image: 'https://assets.tcgdex.net/ja/a' }, { id: 'SV2a-025', localId: '025', name: 'ピカチュウ' }], id: [{ id: 'SV2a-173', localId: '173', name: 'Pikachu' }] };
+  const fetcher = async url => { const { pathname, searchParams } = new URL(url), name = searchParams.get('name'); return new Response(JSON.stringify(cards[pathname.split('/')[2]].filter(card => name && card.name.includes(name)))); };
+  assert.deepEqual((await searchAll('Pikachu 173', fetcher)).map(card => [card.id, card.name, card.language]), [['sv03.5-173', 'Pikachu', ''], ['SV2a-173', 'Pikachu', 'Japanese'], ['SV2a-173', 'Pikachu', 'Indonesian']]);
+  const broken = async url => url.includes('/en/') ? fetcher(url) : new Response('', { status: 500 });
+  assert.deepEqual((await searchAll('Pikachu', broken)).map(card => card.id), ['sv03.5-173']);
+});
+test('the set code printed on a card finds it', async () => {
+  const fetcher = async url => new Response(JSON.stringify(url.includes('/ja/') && new URL(url).searchParams.get('id') === 'sv9-026' ? [{ id: 'SV9-026', localId: '026', name: 'ナンジャモのビリリダマ' }] : []));
+  assert.deepEqual((await searchAll('SV9 26/100', fetcher)).map(card => card.name), ['Voltorb (ナンジャモのビリリダマ)']);
+});
+test('English names match Japanese ones', () => {
+  for (const [typed, term, after] of [['Charizard ex', 'リザードン', 'ex'], ['shining magikarp', 'ひかるコイキング', ''], ['Mr. Mime', 'バリヤード', ''], ['Mewtwo', 'ミュウツー', ''], ['chariz', 'リザードン', ''], ["Farfetch'd", 'カモネギ', '']]) assert.deepEqual(japaneseTerms(typed), [{ term, after }], typed);
+  for (const typed of ['Iono', 'Surging Sparks Pikachu', 'ab']) assert.deepEqual(japaneseTerms(typed), []);
+  const [mew] = japaneseTerms('Mew'), [ex] = japaneseTerms('Charizard ex');
+  assert.ok(hasTerm('ミュウex', mew)); assert.ok(!hasTerm('ミュウツー', mew)); assert.ok(hasTerm('リザードンex', ex)); assert.ok(!hasTerm('リザードンV', ex));
+  for (const [japanese, english] of [['リザードンex', 'Charizard ex'], ['レシラム&リザードンGX', 'Reshiram & Charizard GX'], ['メガリザードンXex', 'Mega Charizard X ex'], ['ナンジャモ', 'ナンジャモ']]) assert.equal(englishName(japanese), english);
+});
+test('never prices an Indonesian card as a Japanese one, or mixes Japanese reverse holos', () => {
+  const priced = { variants: { normal: true, reverse: true }, variants_detailed: [{ type: 'normal' }, { type: 'reverse', foil: 'pokeball' }], pricing: { cardmarket: { trend: 9, 'trend-holo': 2 } } };
+  assert.equal(marketPrice({ ...priced, language: 'Indonesian' }, 'Normal', rates), null);
+  assert.equal(marketPrice({ ...priced, language: 'Japanese' }, 'Reverse holo', rates), null);
+  assert.deepEqual(marketPrice({ ...priced, language: 'Japanese' }, 'Normal', rates), { cents: 1800, source: 'Cardmarket' });
 });
