@@ -1,8 +1,8 @@
-const MAX_SIDE = 1400;
+const MAX_SIDE = 1000;
 /** Width / height of a trading card. */
 export const CARD_RATIO = 63 / 88;
 
-const toBlob = (canvas, type) => new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('This photo could not be prepared. Try another one.')), type, 0.86));
+const toBlob = (canvas, type) => new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('This photo could not be prepared. Try another one.')), type, 0.8));
 function draw(source, x, y, width, height, side = MAX_SIDE) {
   const scale = Math.min(1, side / Math.max(width, height)), canvas = document.createElement('canvas');
   canvas.width = Math.round(width * scale); canvas.height = Math.round(height * scale);
