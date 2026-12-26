@@ -2,6 +2,15 @@
 
 Track your trading cards, what they cost and what they are worth, saved to your own private Google Sheet. No website account or backend.
 
+<p align="center">
+  <img src="https://assets.tcgdex.net/en/sv/sv03.5/199/low.webp" width="150" alt="Charizard ex, 151 #199" title="Charizard ex, 151 #199">
+  <img src="https://assets.tcgdex.net/en/neo/neo3/66/low.webp" width="150" alt="Shining Magikarp, Neo Revelation #66" title="Shining Magikarp, Neo Revelation #66">
+  <img src="https://assets.tcgdex.net/en/sv/svp/044/low.webp" width="150" alt="Charmander, SVP Black Star Promos #044" title="Charmander, SVP Black Star Promos #044">
+  <img src="https://assets.tcgdex.net/en/neo/neo1/9/low.webp" width="150" alt="Lugia, Neo Genesis #9" title="Lugia, Neo Genesis #9">
+  <img src="https://assets.tcgdex.net/en/xy/xyp/XY143/low.webp" width="150" alt="Magikarp, XY Black Star Promos #XY143" title="Magikarp, XY Black Star Promos #XY143">
+</p>
+<p align="center"><sub>Card pictures from <a href="https://tcgdex.dev">TCGdex</a>. © Pokémon / Nintendo / Creatures / GAME FREAK, and not covered by this project's license.</sub></p>
+
 ## What it does
 
 - **Costs:** purchase, grading and other costs for each card, with a running total.
