@@ -10,6 +10,7 @@ export const MESSAGE_FIELDS = {
   number: { label: 'Card number', value: card => card.number && `#${card.number}` },
   finish: { label: 'Finish', value: card => [card.finish === 'Normal' ? '' : card.finish, stampLabel(card)].filter(Boolean).join(', ') },
   language: { label: 'Language', value: card => card.language },
+  condition: { label: 'Condition', value: card => card.condition },
   quantity: { label: 'Quantity', value: card => card.quantity > 1 ? String(card.quantity) : '' },
   price: { label: 'Price', value: card => price(card) === null ? '' : money(price(card)) },
 };
@@ -20,6 +21,7 @@ Grade: {grade}
 Set: {set} {number}
 Finish: {finish}
 Language: {language}
+Condition: {condition}
 Quantity: {quantity}
 Price: {price}`;
 

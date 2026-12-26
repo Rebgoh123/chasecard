@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { filterCards, normalizeCard, profit, roi, snapshot, summarize, toCents, toDate, totalCost, upsertHistory, validateCard } from '../src/lib/cards.mjs';
+import { filterCards, filterChoices, normalizeCard, profit, roi, snapshot, summarize, toCents, toDate, totalCost, upsertHistory, validateCard } from '../src/lib/cards.mjs';
 import { axisStep } from '../src/lib/chart.mjs';
 
 const card = (values = {}) => normalizeCard({ id: crypto.randomUUID(), name: 'Pikachu', ...values });
@@ -50,4 +50,19 @@ test('chart axis uses round steps', () => { assert.equal(axisStep(450000), 20000
 test('finds saved cards by number, finish and stamp', () => {
   const list = [normalizeCard({ id: '1', name: 'Charmander', number: '044', finish: 'Holo', stamp: 'Pokémon Center' }), normalizeCard({ id: '2', name: 'Magikarp', number: 'XY143', finish: 'Double holo' })];
   for (const [query, name] of [['pokemon center', 'Charmander'], ['stamp', 'Charmander'], ['double holo', 'Magikarp'], ['#xy143', 'Magikarp']]) assert.deepEqual(filterCards(list, { query }).map(item => item.name), [name]);
+});
+
+test('filters narrow cards together, and offer only what the cards have', () => {
+  const list = [{ name: 'A', language: 'Japanese', grader: 'PSA', grade: '10', set: '151' }, { name: 'B', grader: 'PSA', grade: '9', set: '151', finish: 'Holo' }, { name: 'C', language: 'Japanese', stamp: 'Staff' }].map((card, index) => normalizeCard({ ...card, id: String(index) }));
+  const names = filters => filterCards(list, { sort: 'name', filters }).map(card => card.name).join('');
+  assert.equal(names({ language: 'Japanese' }), 'AC'); assert.equal(names({ language: 'Japanese', grade: 'PSA 10' }), 'A'); assert.equal(names({ grade: 'Graded' }), 'AB');
+  assert.equal(names({ language: 'English', grade: 'PSA 10' }), ''); assert.equal(names({ language: '', grade: 'Not graded' }), 'C');
+  assert.deepEqual(filterChoices(list, 'grade'), ['Graded', 'Not graded', 'PSA 9', 'PSA 10']); assert.deepEqual(filterChoices(list, 'language'), ['English', 'Japanese']);
+});
+
+test('conditions are read by letters or name, and filtered from best to worst', () => {
+  const list = ['dmg', 'Near Mint', '', 'LP', 'mint?'].map((condition, index) => normalizeCard({ name: `Card ${index}`, condition, id: String(index) }));
+  assert.deepEqual(list.map(card => card.condition), ['DMG', 'NM', '', 'LP', '']);
+  assert.deepEqual(filterChoices(list, 'condition'), ['No condition', 'NM', 'LP', 'DMG']);
+  assert.deepEqual(filterCards(list, { filters: { condition: 'LP' } }).map(card => card.name), ['Card 3']); assert.equal(filterCards(list, { query: 'dmg' }).length, 1);
 });

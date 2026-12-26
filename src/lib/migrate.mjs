@@ -6,7 +6,7 @@ const HEADERS = {
   name: ['carditem', 'card', 'item', 'cardname', 'name'], quantity: ['qty', 'quantity', 'carditem2'],
   purchase: ['purchasecost', 'purchaseprice', 'cost'], grading: ['gradingcost', 'gradingfee', 'gradingfees'], other: ['othercost', 'othercosts'],
   value: ['estcurrentvalue', 'estimatedcurrentvalue', 'currentvalue', 'estimatedvalue', 'estvalue'], sold: ['soldprice', 'saleprice'], fees: ['sellingfees', 'sellingfee'],
-  status: ['status'], notes: ['notes', 'note'], grader: ['grader'], grade: ['grade'], set: ['set'], language: ['language'], number: ['number', 'cardnumber'], boughtOn: ['boughton', 'datebought'], soldOn: ['soldon', 'datesold'],
+  status: ['status'], notes: ['notes', 'note'], grader: ['grader'], grade: ['grade'], set: ['set'], language: ['language'], condition: ['condition', 'cardcondition'], number: ['number', 'cardnumber'], boughtOn: ['boughton', 'datebought'], soldOn: ['soldon', 'datesold'],
 };
 const AMOUNTS = { purchase: 'purchase cost', grading: 'grading cost', other: 'other costs', value: 'current value', sold: 'sold price', fees: 'selling fees' };
 const GRADE = /[([]?\s*\b(PSA|BGS|CGC|SGC|TAG|ACE|ARS)[\s-]*(10|[1-9](?:\.5)?)\b\s*[)\]]?/i;

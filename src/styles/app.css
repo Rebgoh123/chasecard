@@ -104,6 +104,19 @@ body { margin:0; }
 .card-app .cc-filters { display:flex; align-items:end; flex-wrap:wrap; gap:16px; }
 .card-app .cc-filter-search { flex:1; min-width:200px; }
 .card-app .cc-list-summary { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:44px; margin:14px 0 8px; color:var(--cc-muted); font-size:12px; }
+.card-app #show-filters { margin-right:auto; }
+.card-app #show-filters[data-active] { font-weight:700; }
+.card-app .cc-sort-text { display:none; }
+.card-app .cc-more-filters { display:flex; flex-wrap:wrap; align-items:center; gap:7px; margin:0 0 14px; }
+/* The real select lies unseen over its label, so the button is only as wide as its words and phones do not zoom in on it. */
+.card-app .cc-pill { position:relative; display:flex; align-items:center; gap:3px; max-width:200px; min-height:36px; padding:0 8px 0 11px; border:1px solid var(--cc-line); border-radius:18px; background:var(--cc-surface); font-size:12px; }
+.card-app .cc-pill[hidden] { display:none; }
+.card-app .cc-pill span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.card-app .cc-pill svg { flex:none; width:13px; height:13px; }
+.card-app .cc-pill select { position:absolute; inset:0; width:100%; height:100%; min-height:0; padding:0; opacity:0; font-size:16px; cursor:pointer; }
+.card-app .cc-pill:focus-within { outline:2px solid var(--cc-accent); outline-offset:2px; }
+.card-app .cc-pill[data-active] { border-color:var(--cc-accent); color:var(--cc-accent); font-weight:650; }
+.card-app #clear-filters { min-height:36px; padding-inline:6px; font-size:12px; }
 .card-app .cc-list { list-style:none; margin:0; padding:0; }
 .card-app .cc-icon-only { width:44px; min-height:44px; justify-content:center; border-radius:5px; }
 .card-app .cc-icon-only:not(:disabled):hover { background:var(--cc-soft); }
@@ -257,6 +270,11 @@ body { margin:0; }
 .card-app .cc-card-money small { font-size:11px; }
 .card-app .cc-card-money [data-part=gain] { font-weight:650; }
 .card-app .cc-card-money [data-part=cost] { color:var(--cc-muted); }
+.card-app .cc-card-money>.cc-cost-row { flex-wrap:wrap; gap:3px 4px; }
+.card-app .cc-condition { margin-left:auto; padding:2px 6px; border-radius:5px; background:var(--cc-paid-bg); color:var(--cc-paid-text); font-size:11px; font-weight:700; line-height:1.3; }
+.card-app .cc-condition[hidden] { display:none; }
+.card-app .cc-condition[data-condition=MP] { background:#fff1d6; color:#7a4a00; }
+.card-app .cc-condition:is([data-condition=HP],[data-condition=DMG]) { background:#fde9e7; color:#a3221a; }
 .card-app .cc-card-actions { display:flex; align-items:center; justify-content:space-between; margin:0 -9px; }
 .card-app .cc-card-actions .cc-text-button { min-height:44px; }
 .card-app .cc-empty { padding:56px 16px; border:1px dashed #cdd3e4; border-radius:16px; background:var(--cc-surface); }
@@ -296,9 +314,27 @@ body { margin:0; }
 @media (max-width:560px) {
   .card-app .cc-share-body img { width:84px; }
   .card-app .cc-card-actions .cc-text-button { min-width:0; flex:1; padding-inline:0; justify-content:center; }
-  .card-app .cc-filters { gap:12px 10px; }
-  .card-app .cc-filters>.cc-filter-search { flex:1.4 1 0; min-width:0; }
-  .card-app .cc-filters>div:nth-child(2) { flex:1 1 0; min-width:0; }
+  .card-app .cc-filters { gap:8px; }
+  /* These say what they are without a label above. It is still there for screen readers. */
+  .card-app .cc-filters label,.card-app #status-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+  .card-app .cc-list-summary { gap:12px; margin:4px 0 2px; }
+  .card-app .cc-more-filters { gap:6px; margin-bottom:12px; }
+  /* Under the price on narrow cards there is room beside the gain, not beside the cost. */
+  .card-app .cc-card-money { display:flex; flex-wrap:wrap; align-items:baseline; gap:1px 6px; }
+  .card-app .cc-card-money>div { display:contents; }
+  .card-app .cc-condition { order:1; padding:1px 5px; font-size:10px; }
+  .card-app .cc-card-money [data-part=cost] { order:2; flex:1 0 100%; }
+  .card-app .cc-filters>.cc-filter-search { flex:1 1 0; min-width:0; }
+  .card-app .cc-filters>.cc-sort { position:relative; flex:none; }
+  /* As with the filters, the real list lies over smaller words, so the phone does not zoom in on it. */
+  .card-app .cc-sort-text { display:flex; align-items:center; gap:4px; height:38px; padding:0 9px 0 12px; border:1px solid var(--cc-line); border-radius:8px; background:var(--cc-surface); font-size:13px; white-space:nowrap; }
+  .card-app .cc-sort-text svg { width:14px; height:14px; }
+  .card-app .cc-sort select { position:absolute; inset:0; width:100%; height:100%; min-height:0; opacity:0; }
+  .card-app .cc-sort:focus-within .cc-sort-text { outline:2px solid var(--cc-accent); outline-offset:2px; }
+  .card-app #filter-query { height:38px; min-height:0; padding-block:0; border-radius:8px; }
+  .card-app #filter-query::placeholder { font-size:13px; }
+  .card-app .cc-status-filters { min-height:0; padding:2px; border-radius:8px; }
+  .card-app .cc-status-filters button { min-height:32px; padding-block:0; border-radius:6px; white-space:nowrap; }
   .card-app #hero-figures { gap:0 24px; }
   .card-app .cc-hero-value { flex-direction:column; align-items:start; }
   .card-app .cc-hero-value strong { font-size:clamp(22px,7.4vw,33px); letter-spacing:-1px; }
@@ -312,7 +348,8 @@ body { margin:0; }
 }
 @media (prefers-reduced-motion:reduce) { .card-app .cc-card { transition:none; } .card-app .cc-card:hover { transform:none; } }
 
-.card-app .cc-feedback { display:flex; align-items:center; justify-content:space-between; gap:8px; padding-block:2px; padding-right:4px; }
+.card-app .cc-feedback { display:flex; align-items:center; justify-content:space-between; gap:8px; padding-block:2px; padding-right:4px; position:fixed; z-index:20; left:50%; bottom:calc(16px + env(safe-area-inset-bottom)); width:max-content; max-width:calc(100vw - 32px); margin:0; transform:translateX(-50%); box-shadow:0 6px 24px #1b214030; }
+.card-app .cc-feedback[hidden] { display:none; }
 .card-app .cc-feedback button { display:grid; place-items:center; flex-shrink:0; width:44px; height:44px; padding:0; border:0; background:transparent; }
 .card-app .cc-selling-card strong,.card-app .cc-selling-card span { display:block; }
 .card-app .cc-selling-card span { color:var(--cc-muted); font-size:13px; }

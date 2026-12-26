@@ -1,5 +1,5 @@
 import { DRIVE, GoogleSheets, SHEETS, SheetsError, isSheetId } from 'sheet-connect';
-import { LANGUAGES, STATUSES, normalizeCard, normalizeRefund, sameCard, sameRefund, snapshot, toCents, toDate, validateCard } from './cards.mjs';
+import { CONDITIONS, LANGUAGES, STATUSES, normalizeCard, normalizeRefund, sameCard, sameRefund, snapshot, toCents, toDate, validateCard } from './cards.mjs';
 
 export const WORKBOOK_VERSION = 'chasecard-v1';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
@@ -21,17 +21,19 @@ const COLUMNS = [
   ['set', 'Set', 160], ['number', 'Number', 70], ['finish', 'Finish', 100], ['boughtOn', 'Bought on', 95], ['soldOn', 'Sold on', 95],
   ['valueSource', 'Value source', 100], ['valuedOn', 'Value updated', 110], ['cardId', 'TCGdex ID', 110], ['image', 'Image', 100], ['id', 'Record ID', 100],
   // Last, so a device still on an older version can go on using the same Sheet.
-  ['language', 'Language', 100],
+  ['language', 'Language', 100], ['condition', 'Condition', 90],
 ];
 const MONEY = ['purchase', 'grading', 'other', 'value', 'sold', 'fees'];
-const LAST_COLUMN = 'Z', BEFORE_LANGUAGE = 'Y';
+/** Columns added since the first version. Older Sheets lack the last one or more of them until `load` adds them. */
+const LATER = ['language', 'condition'], FIRST_WIDTH = COLUMNS.length - LATER.length;
+const letters = width => width > 26 ? `A${letters(width - 26)}` : String.fromCharCode(64 + width);
 export const TABLES = {
   Cards: COLUMNS.map(([, label]) => label),
   'Value history': ['Date', 'Cards held', 'Cost of valued cards (S$)', 'Est. value (S$)', 'Realized profit (S$)'],
   Settings: ['Key', 'Value'],
   Refunds: ['Date', 'Amount (S$)', 'Note', 'Record ID'],
 };
-const RANGES = { Cards: LAST_COLUMN, 'Value history': 'E', Settings: 'B', Refunds: 'D' };
+const RANGES = { 'Value history': 'E', Settings: 'B', Refunds: 'D' };
 
 const refundRow = refund => row([refund.date, refund.amount / 100, refund.note, refund.id]);
 const cell = value => value === null || value === '' ? {} : { userEnteredValue: typeof value === 'number' ? { numberValue: value } : { stringValue: String(value) } };
@@ -52,13 +54,12 @@ export function parseWorkbook(metadata, ranges) {
   const tables = {};
   // Sheets made before refunds were added have no Refunds tab until `load` adds it.
   const missingRefunds = !Number.isInteger(tabs.Refunds);
-  // Sheets made before languages were added have no Language column until `load` adds it.
-  let missingLanguage = false;
+  let missingColumns = 0;
   for (const [index, [title, header]] of Object.entries(TABLES).entries()) {
     if (title === 'Refunds' && missingRefunds) { tables.Refunds = []; continue; }
     const values = ranges[index]?.values || [], same = (count = header.length) => JSON.stringify(values[0]?.slice(0, title === 'Cards' ? count : undefined)) === JSON.stringify(header.slice(0, count));
-    if (title === 'Cards' && !same() && same(header.length - 1)) missingLanguage = true;
-    else if (!Number.isInteger(tabs[title]) || !same()) {
+    if (title === 'Cards') while (missingColumns < LATER.length && !same(header.length - missingColumns)) missingColumns++;
+    if (!Number.isInteger(tabs[title]) || !same(title === 'Cards' ? header.length - missingColumns : undefined)) {
       throw new SheetsError('This is not a ChaseCard Sheet, or its tabs or column headings were changed. Choose a Sheet created by ChaseCard.', 'schema');
     }
     if (values.length > MAX_ROWS) throw new SheetsError('This Sheet has too many rows for ChaseCard. Start a new one.', 'limit');
@@ -70,8 +71,8 @@ export function parseWorkbook(metadata, ranges) {
   for (const [index, values] of tables.Cards.entries()) {
     const raw = Object.fromEntries(COLUMNS.map(([key], column) => [key, values[column]]));
     if (!String(raw.name ?? '').trim()) continue;
-    // Until the column is added, whatever is in its place belongs to the person.
-    if (missingLanguage) raw.language = '';
+    // Until a column is added, whatever is in its place belongs to the person.
+    for (const key of LATER.slice(LATER.length - missingColumns)) raw[key] = '';
     [raw.finish, raw.stamp = ''] = String(raw.finish ?? '').split('·');
     let readable = true;
     for (const key of MONEY) { raw[key] = toCents(raw[key]); if (Number.isNaN(raw[key])) { raw[key] = null; readable = false; } }
@@ -99,7 +100,7 @@ export function parseWorkbook(metadata, ranges) {
   const cardWarning = unreadable.length ? `Some amounts or quantities on Cards row${unreadable.length > 1 ? 's' : ''} ${unreadable.slice(0, 8).join(', ')}${unreadable.length > 8 ? '…' : ''} are not valid numbers, so they are not counted. Fix them in Google Sheets, then refresh.` : '';
   const refundWarning = badRefunds.length ? `Refunds row${badRefunds.length > 1 ? 's' : ''} ${badRefunds.slice(0, 8).join(', ')} ${badRefunds.length > 1 ? 'have' : 'has'} no valid amount, so ${badRefunds.length > 1 ? 'they are' : 'it is'} not counted.` : '';
   const warning = [cardWarning, refundWarning].filter(Boolean).join(' ');
-  return { id: metadata.spreadsheetId, name: metadata.properties.title, tabs, message: String(tables.Settings[message]?.[1] ?? ''), messageRow: message < 0 ? null : message + 1, missingRefunds, missingLanguage, columnCount: columnsIn(metadata), refunds, refundRows, refundCount: tables.Refunds.length, cards, rows, rowCount: tables.Cards.length, history: history.sort((a, b) => a.date.localeCompare(b.date)), historyRows, warning };
+  return { id: metadata.spreadsheetId, name: metadata.properties.title, tabs, message: String(tables.Settings[message]?.[1] ?? ''), messageRow: message < 0 ? null : message + 1, missingRefunds, missingColumns, columnCount: columnsIn(metadata), refunds, refundRows, refundCount: tables.Refunds.length, cards, rows, rowCount: tables.Cards.length, history: history.sort((a, b) => a.date.localeCompare(b.date)), historyRows, warning };
 }
 
 /**
@@ -181,9 +182,9 @@ export class CardSheets extends GoogleSheets {
     early?.catch(() => {});
     await this.privateFile(id);
     const workbook = await (early || this.read(id));
-    const outdated = book => book.missingRefunds || book.missingLanguage;
+    const outdated = book => book.missingRefunds || book.missingColumns;
     if (!outdated(workbook)) return workbook;
-    // Adds the missing tab or column. Existing rows are not touched.
+    // Adds the missing tab or columns. Existing rows are not touched.
     try { await this.batch(id, upgradeRequests(workbook)); }
     catch (error) {
       // Another tab or device may have added it first.
@@ -203,9 +204,9 @@ export class CardSheets extends GoogleSheets {
   }
   async read(id) {
     const about = this.request(`${SHEETS}/${id}?fields=spreadsheetId,properties(title),sheets(properties(sheetId,title,gridProperties(columnCount)))`);
-    const values = (titles, last = LAST_COLUMN) => {
+    const values = (titles, width = COLUMNS.length) => {
       const query = new URLSearchParams({ valueRenderOption: 'UNFORMATTED_VALUE' });
-      for (const title of titles) query.append('ranges', `'${title}'!A1:${title === 'Cards' ? last : RANGES[title]}`);
+      for (const title of titles) query.append('ranges', `'${title}'!A1:${title === 'Cards' ? letters(width) : RANGES[title]}`);
       return this.request(`${SHEETS}/${id}/values:batchGet?${query}`);
     };
     const titles = Object.keys(TABLES);
@@ -215,9 +216,9 @@ export class CardSheets extends GoogleSheets {
     const metadata = await about, has = title => metadata.sheets.some(sheet => sheet.properties.title === title);
     if (titles.some(title => title !== 'Refunds' && !has(title))) throw new SheetsError('This is not a ChaseCard Sheet. Choose a Sheet created by ChaseCard.', 'schema');
     // Asking for a column past the edge of the Sheet is an error.
-    const wide = columnsIn(metadata) >= COLUMNS.length;
-    const workbook = parseWorkbook(metadata, (await (has('Refunds') && wide && early || values(titles.filter(has), wide ? LAST_COLUMN : BEFORE_LANGUAGE))).valueRanges || []);
-    if (!workbook.missingRefunds && !workbook.missingLanguage) this.known = id;
+    const width = Math.max(FIRST_WIDTH, Math.min(columnsIn(metadata), COLUMNS.length));
+    const workbook = parseWorkbook(metadata, (await (has('Refunds') && width === COLUMNS.length && early || values(titles.filter(has), width))).valueRanges || []);
+    if (!workbook.missingRefunds && !workbook.missingColumns) this.known = id;
     return workbook;
   }
   async create(name) {
@@ -289,16 +290,17 @@ const refundFormat = sheetId => [
   { updateDimensionProperties: { range: { sheetId, dimension: 'COLUMNS', startIndex: 2, endIndex: 3 }, properties: { pixelSize: 260 }, fields: 'pixelSize' } },
   { updateDimensionProperties: { range: { sheetId, dimension: 'COLUMNS', startIndex: 3, endIndex: 4 }, properties: { hiddenByUser: true }, fields: 'hiddenByUser' } },
 ];
-const languageChoices = sheetId => ({ setDataValidation: { range: column(sheetId, COLUMNS.length - 1), rule: { condition: { type: 'ONE_OF_LIST', values: ['English', ...LANGUAGES].map(userEnteredValue => ({ userEnteredValue })) }, showCustomUi: true, strict: true } } });
-export function upgradeRequests({ tabs, missingRefunds, missingLanguage, columnCount }) {
-  return [...(missingRefunds ? addRefunds(tabs) : []), ...(missingLanguage ? addLanguage(tabs.Cards, columnCount) : [])];
+const CHOICES = { language: ['English', ...LANGUAGES], condition: Object.keys(CONDITIONS) };
+const laterChoices = (sheetId, key) => ({ setDataValidation: { range: column(sheetId, COLUMNS.findIndex(([name]) => name === key)), rule: { condition: { type: 'ONE_OF_LIST', values: CHOICES[key].map(userEnteredValue => ({ userEnteredValue })) }, showCustomUi: true, strict: true } } });
+export function upgradeRequests({ tabs, missingRefunds, missingColumns, columnCount }) {
+  return [...(missingRefunds ? addRefunds(tabs) : []), ...LATER.slice(LATER.length - missingColumns).flatMap((key, added) => addColumn(tabs.Cards, key, columnCount + added))];
 }
-function addLanguage(sheetId, columnCount) {
-  const index = COLUMNS.length - 1, [, label, pixelSize] = COLUMNS[index], range = { sheetId, dimension: 'COLUMNS', startIndex: index, endIndex: index + 1 };
+function addColumn(sheetId, key, columnCount) {
+  const index = COLUMNS.findIndex(([name]) => name === key), [, label, pixelSize] = COLUMNS[index], range = { sheetId, dimension: 'COLUMNS', startIndex: index, endIndex: index + 1 };
   // Any column of the person's own that is already there moves along by one.
   return [columnCount > index ? { insertDimension: { range, inheritFromBefore: false } } : { appendDimension: { sheetId, dimension: 'COLUMNS', length: 1 } },
     { updateCells: { start: { sheetId, rowIndex: 0, columnIndex: index }, rows: [row([label])], fields: 'userEnteredValue' } },
-    headerStyle(sheetId, { startColumnIndex: index, endColumnIndex: index + 1 }), { updateDimensionProperties: { range, properties: { pixelSize, hiddenByUser: false }, fields: 'pixelSize,hiddenByUser' } }, languageChoices(sheetId)];
+    headerStyle(sheetId, { startColumnIndex: index, endColumnIndex: index + 1 }), { updateDimensionProperties: { range, properties: { pixelSize, hiddenByUser: false }, fields: 'pixelSize,hiddenByUser' } }, laterChoices(sheetId, key)];
 }
 function addRefunds(tabs) {
   const sheetId = Math.max(...Object.values(tabs)) + 1, header = TABLES.Refunds;
@@ -325,6 +327,6 @@ export function createRequests(firstSheetId) {
     const pattern = MONEY.includes(key) || key === 'total' ? '#,##0.00' : key === 'profit' ? '#,##0.00;(#,##0.00)' : key === 'roi' ? '0.0%' : '';
     if (pattern) requests.push({ repeatCell: { range: column(sheetId, index), cell: { userEnteredFormat: { numberFormat: { type: key === 'roi' ? 'PERCENT' : 'NUMBER', pattern } } }, fields: 'userEnteredFormat.numberFormat' } });
   }
-  requests.push(statusChoices(sheetId), languageChoices(sheetId));
+  requests.push(statusChoices(sheetId), ...LATER.map(key => laterChoices(sheetId, key)));
   return requests;
 }

@@ -1,6 +1,6 @@
 ---
 import Icon from './Icon.astro';
-import { FINISHES, GRADERS, LANGUAGES, STATUSES } from '../lib/cards.mjs';
+import { CONDITIONS, FINISHES, GRADERS, LANGUAGES, STATUSES } from '../lib/cards.mjs';
 const amount = { type: 'text', inputmode: 'decimal', placeholder: '0.00', autocomplete: 'off' } as const;
 ---
 <dialog id="card-dialog" class="cc-dialog cc-card-dialog" aria-labelledby="card-heading">
@@ -26,6 +26,7 @@ const amount = { type: 'text', inputmode: 'decimal', placeholder: '0.00', autoco
       <div><label for="f-finish">Finish</label><select id="f-finish">{FINISHES.map(finish => <option>{finish}</option>)}</select></div>
       <div><label for="f-stamp">Stamp</label><select id="f-stamp"></select></div>
       <div><label for="f-language">Language</label><select id="f-language"><option value="">English</option>{LANGUAGES.map(language => <option>{language}</option>)}</select></div>
+      <div><label for="f-condition">Condition</label><select id="f-condition"><option value="">Not entered</option>{Object.entries(CONDITIONS).map(([key, name]) => <option value={key}>{key} – {name}</option>)}</select></div>
       <div><label for="f-status">Status</label><select id="f-status">{STATUSES.map(status => <option>{status}</option>)}</select></div>
       <div><label for="f-grader">Graded by</label><select id="f-grader"><option value="">Not graded</option>{GRADERS.map(grader => <option>{grader}</option>)}</select></div>
       <div id="grade-field"><label for="f-grade">Grade</label><input id="f-grade" maxlength="20" placeholder="e.g. 10" autocomplete="off" /></div>

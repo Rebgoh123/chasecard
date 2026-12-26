@@ -1,4 +1,4 @@
-import { MANUAL, MARKET, STAMPS, filterCards, fromCents, gradeLabel, holdingValue, isGraded, isPending, isPhoto, isSold, money, normalizeCard, normalizeRefund, percent, profit, roi, signedMoney, snapshot, stampLabel, summarize, toCents, today, totalCost, upsertHistory, validateCard } from './cards.mjs';
+import { CONDITIONS, MANUAL, MARKET, STAMPS, filterCards, filterChoices, fromCents, gradeLabel, holdingValue, isGraded, isPending, isPhoto, isSold, money, normalizeCard, normalizeRefund, percent, profit, roi, signedMoney, snapshot, stampLabel, summarize, toCents, today, totalCost, upsertHistory, validateCard } from './cards.mjs';
 import { cardKey, findCards, finishesOf, getCard, getRates, lookupQueries, marketPrice, matchVersion, setNames, stampsOf, versionDetails, versionsOf } from './prices.mjs';
 import { clearSession, loadDevice, loadSession, saveDevice, saveSession } from './storage.mjs';
 import { sheetDetails, sheetMenu, showSheetChoices } from 'sheet-connect';
@@ -11,7 +11,7 @@ import { drawChart } from './chart.mjs';
 
 const $ = id => document.getElementById(id);
 const config = JSON.parse($('google-config').textContent);
-const PAGE = 100;
+const PAGE = 50;
 let device = loadDevice();
 let sheets = null, workbook = null, user = null, tokenClient = null, epoch = 0, busy = false, expiryTimer;
 let googleUnavailable = false, googleLoadFailed = false, checking = false;
@@ -72,7 +72,12 @@ function dialogError(id) {
     box.querySelector('[data-reconnect]').hidden = error.code !== 'expired';
   };
 }
-function feedback(message) { $('feedback').hidden = !message; $('feedback-text').textContent = message; }
+let feedbackTimer;
+/** Shown over the bottom of the page, so it is seen from anywhere in the list and never moves it. */
+function feedback(message) {
+  clearTimeout(feedbackTimer); $('feedback').hidden = !message; $('feedback-text').textContent = message;
+  if (message) feedbackTimer = setTimeout(() => feedback(''), 8000);
+}
 $('feedback-close').addEventListener('click', () => { feedback(''); $('add-card').focus({ preventScroll: true }); });
 
 /* ---------- Pictures ---------- */
@@ -139,6 +144,7 @@ function cardTile(card) {
   value.textContent = amount === null ? 'No value yet' : money(amount); value.classList.toggle('cc-unknown', amount === null);
   change.textContent = gain === null ? '' : rate === null ? signedMoney(gain) : percent(rate); change.title = gain === null ? '' : signedMoney(gain); tone(change, gain);
   find('[data-part=cost]').textContent = `Cost ${money(totalCost(card))}`;
+  const condition = find('.cc-condition'); condition.textContent = condition.dataset.condition = card.condition; condition.title = CONDITIONS[card.condition] || ''; condition.hidden = !card.condition;
   item.title = card.notes;
   // A linked card without a picture has none in the database either, so there is nothing to find.
   find('.cc-find-picture').hidden = !!card.image || !!card.cardId;
@@ -151,8 +157,29 @@ function cardTile(card) {
   }
   return item;
 }
+$('filter-sort').addEventListener('change', event => { $('sort-text').textContent = event.target.selectedOptions[0].text; });
+const filterBoxes = [...document.querySelectorAll('[data-filter]')];
+const activeFilters = () => Object.fromEntries(filterBoxes.map(box => [box.dataset.filter, box.value]));
+/** Offers only what the cards under this status have. A filter with nothing to choose between is hidden. */
+function renderFilters(all) {
+  const listed = all.filter(card => status === 'All' || card.status === status);
+  for (const box of filterBoxes) {
+    const chosen = box.value, choices = filterChoices(listed, box.dataset.filter);
+    if (chosen && !choices.includes(chosen)) choices.push(chosen);
+    if ([...box.options].slice(1).map(option => option.value).join('\n') !== choices.join('\n')) { box.replaceChildren(new Option('All', ''), ...choices.map(choice => new Option(choice))); box.value = chosen; }
+    const pill = box.parentElement;
+    pill.hidden = choices.length < 2 && !chosen; pill.toggleAttribute('data-active', !!chosen); pill.querySelector('span').textContent = chosen || box.dataset.label;
+  }
+  const count = filterBoxes.filter(box => box.value).length, button = $('show-filters');
+  button.querySelector('span').textContent = count ? `Filters (${count})` : 'Filters';
+  button.toggleAttribute('data-active', count > 0); $('clear-filters').hidden = !count;
+  button.hidden = filterBoxes.every(box => box.parentElement.hidden);
+  $('more-filters').hidden = button.hidden || button.getAttribute('aria-expanded') !== 'true';
+}
 function renderCards() {
-  const all = cards(), found = filterCards(all, { query: $('filter-query').value, status, sort: $('filter-sort').value });
+  const all = cards();
+  renderFilters(all);
+  const found = filterCards(all, { query: $('filter-query').value, status, sort: $('filter-sort').value, filters: activeFilters() });
   const total = summarize(all, refunds());
   renderStats(total); if (!$('reports-panel').hidden) renderReports(total);
   $('card-count').textContent = total.held; $('card-count').hidden = !total.held; $('card-count').title = `${plural(total.held, 'card')} held`;
@@ -165,9 +192,12 @@ function renderCards() {
   const locked = !workbook && remembered();
   $('empty').hidden = !!found.length;
   $('empty-title').textContent = all.length ? 'No cards match' : locked ? 'Reconnect to see your cards' : 'Add your first card';
-  $('empty-text').textContent = all.length ? 'Try a different search or status.' : locked ? `Your cards are safe in ${device.workbookName || 'your Google Sheet'}.` : 'Search for a card, or type in the details yourself.';
+  $('empty-text').textContent = all.length ? 'Try a different search, status or filter.' : locked ? `Your cards are safe in ${device.workbookName || 'your Google Sheet'}.` : 'Search for a card, or type in the details yourself.';
 }
 for (const [id, event] of [['filter-query', 'input'], ['filter-sort', 'change']]) $(id).addEventListener(event, () => { shown = PAGE; render(); });
+for (const box of filterBoxes) box.addEventListener('change', () => { shown = PAGE; render(); });
+$('show-filters').addEventListener('click', event => { const button = event.currentTarget; button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true')); render(); });
+$('clear-filters').addEventListener('click', () => { for (const box of filterBoxes) box.value = ''; shown = PAGE; render(); $('show-filters').focus(); });
 document.querySelectorAll('[data-status]').forEach(button => button.addEventListener('click', () => {
   status = button.dataset.status; shown = PAGE;
   document.querySelectorAll('.cc-status-filters button').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
@@ -249,7 +279,7 @@ new ResizeObserver(() => { if (history().length > 1 && !$('reports-panel').hidde
 
 /* ---------- Add and edit ---------- */
 const AMOUNTS = ['purchase', 'grading', 'other', 'value', 'sold', 'fees'];
-const TEXTS = ['name', 'quantity', 'set', 'number', 'finish', 'stamp', 'language', 'status', 'grader', 'grade', 'boughtOn', 'soldOn', 'notes'];
+const TEXTS = ['name', 'quantity', 'set', 'number', 'finish', 'stamp', 'language', 'condition', 'status', 'grader', 'grade', 'boughtOn', 'soldOn', 'notes'];
 const LABELS = { purchase: 'Purchase', grading: 'Grading', other: 'Other costs', value: 'Est. current value', sold: 'Sold price', fees: 'Selling fees' };
 
 function showStamps(chosen, details) {
@@ -272,12 +302,18 @@ function openForm(card = null, selling = false) {
   $('selling-card').hidden = !selling; $('delete-card').hidden = !card || selling;
   if (selling) { const [name, detail] = $('selling-card').children; name.textContent = card.name; detail.textContent = [gradeLabel(card), card.quantity > 1 ? `All ${card.quantity} copies` : '', `Cost ${money(totalCost(card))}`].filter(Boolean).join(' · '); }
   $('search-status').textContent = SEARCH_HELP;
-  updateForm(); $('card-dialog').showModal(); if (!selling) void setNames();
+  updateForm(); place = window.scrollY; $('card-dialog').showModal(); if (!selling) void setNames();
   $(selling ? 'f-sold' : card ? 'f-name' : 'card-search').focus();
   // The database may know this card's own stamps. Without them the usual list still works.
   const session = editing;
   if (source.cardId && !selling) getCard({ id: source.cardId, language: source.language }).then(details => { if (session === editing && session.linked.cardId === details.id) { session.details = details; showStamps($('f-stamp').value, details); } }, () => {});
 }
+// Saving redraws the list and a phone keyboard can move the page behind the form, so go back to where the card was opened.
+let place = 0;
+$('card-dialog').addEventListener('close', () => {
+  const back = () => window.scrollTo({ top: place, behavior: 'instant' });
+  back(); requestAnimationFrame(back);
+});
 function readForm() {
   const raw = Object.fromEntries(TEXTS.map(key => [key, $(`f-${key}`).value])), errors = [];
   for (const key of AMOUNTS) {

@@ -1,5 +1,6 @@
 ---
 import Icon from './Icon.astro';
+const filters = [['language', 'Language'], ['grade', 'Grade'], ['condition', 'Condition']];
 ---
 <section id="collection-panel" class="cc-panel" role="tabpanel" aria-labelledby="collection-tab">
   <div class="cc-hero">
@@ -12,11 +13,15 @@ import Icon from './Icon.astro';
   <div id="feedback" class="cc-feedback" hidden><span id="feedback-text" role="status"></span><button id="feedback-close" type="button" aria-label="Dismiss message"><Icon name="close" /></button></div>
   <div id="list-tools">
     <div class="cc-filters">
-      <div class="cc-filter-search"><label for="filter-query">Search</label><input id="filter-query" type="search" placeholder="Name, number, grade, finish or stamp" autocomplete="off" /></div>
-      <div><label for="filter-sort">Sort by</label><select id="filter-sort"><option value="recent">Last added</option><option value="value">Highest value</option><option value="gain">Biggest gain</option><option value="name">Name</option></select></div>
+      <div class="cc-filter-search"><label for="filter-query">Search</label><input id="filter-query" type="search" placeholder="Name, number or grade" autocomplete="off" /></div>
+      <div class="cc-sort"><label for="filter-sort">Sort by</label><span class="cc-sort-text" aria-hidden="true"><span id="sort-text">Last added</span><Icon name="chevron" /></span><select id="filter-sort"><option value="recent">Last added</option><option value="value">Highest value</option><option value="gain">Biggest gain</option><option value="name">Name</option></select></div>
       <div><span id="status-label" class="field-label">Status</span><div class="cc-status-filters" role="group" aria-labelledby="status-label"><button type="button" data-status="All" aria-pressed="false">All</button><button type="button" data-status="Holding" aria-pressed="true">Holding</button><button type="button" data-status="At grading" aria-pressed="false">At grading</button><button type="button" data-status="Pending sale" aria-pressed="false">Pending</button><button type="button" data-status="Sold" aria-pressed="false">Sold</button></div></div>
     </div>
-    <div class="cc-list-summary"><span id="list-summary" role="status"></span><button id="update-prices" class="cc-text-button" type="button" data-edit><Icon name="reset" /><span>Update market prices</span></button></div>
+    <div class="cc-list-summary"><span id="list-summary" role="status"></span><button id="show-filters" class="cc-text-button" type="button" aria-expanded="false" aria-controls="more-filters"><Icon name="filter" /><span>Filters</span></button><button id="update-prices" class="cc-text-button" type="button" data-edit><Icon name="reset" /><span>Update market prices</span></button></div>
+    <div id="more-filters" class="cc-more-filters" role="group" aria-label="Filters" hidden>
+      {filters.map(([key, label]) => <div class="cc-pill"><span aria-hidden="true">{label}</span><Icon name="chevron" /><select id={`by-${key}`} data-filter={key} data-label={label} aria-label={label}><option value="">All</option></select></div>)}
+      <button id="clear-filters" class="cc-text-button" type="button">Clear</button>
+    </div>
   </div>
   <ul id="card-list" class="cc-gallery"></ul>
   <div id="empty" class="cc-empty" hidden><h2 id="empty-title"></h2><p id="empty-text" class="field-help"></p></div>
@@ -28,7 +33,7 @@ import Icon from './Icon.astro';
       <strong class="cc-card-name"></strong><small class="cc-card-set"></small><span class="cc-tags"></span>
     </button>
     <div class="cc-find-picture" hidden><button type="button" data-action="find" data-edit><Icon name="search" />Find picture</button></div>
-    <div class="cc-card-money"><div><strong data-part="value"></strong><small data-part="gain"></small></div><small data-part="cost"></small></div>
+    <div class="cc-card-money"><div><strong data-part="value"></strong><small data-part="gain"></small></div><div class="cc-cost-row"><small data-part="cost"></small><span class="cc-condition" hidden></span></div></div>
     <div class="cc-card-actions"><button class="cc-text-button cc-icon-only" type="button" data-action="sell" data-edit><Icon name="sell" /></button><button class="cc-text-button cc-icon-only" type="button" data-action="share"><Icon name="send" /></button></div>
   </li></template>
 </section>

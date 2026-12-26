@@ -183,22 +183,23 @@ test('keeps the stamp in the Finish column, and reads older rows without one', a
   assert.equal(edited.cards[0].stamp, ''); assert.equal(edited.cards[0].finish, 'Holo');
 });
 
-test('adds the Language column to an older Sheet, keeping its cards and any column of your own', async () => {
-  for (const own of [false, true]) {
-    const { google, sheets, book } = await setup(), saved = card({ purchase: 100, value: 500 });
+test('adds the later columns to an older Sheet, keeping its cards and any columns of your own', async () => {
+  // As ChaseCard made it before languages (25 columns) and before conditions (26), perhaps with columns the person added at the end.
+  for (const width of [25, 26]) for (const own of [0, 1, 2]) {
+    const { google, sheets, book } = await setup(), saved = card({ purchase: 100, value: 500, language: width === 26 ? 'Japanese' : '' });
     await sheets.save(book.id, [{ base: null, card: saved }]);
-    const tab = google.tab('Cards'), Z = 25;
-    // As ChaseCard made it before languages, perhaps with a column the person added at the end.
-    tab.columns = own ? 26 : 25;
-    tab.rows = tab.rows.map((row, index) => [...row.slice(0, Z), ...(own ? [{ stringValue: index ? 'Japanese' : 'My binder' }] : [])]);
+    const tab = google.tab('Cards'), added = 27 - width;
+    tab.columns = width + own;
+    tab.rows = tab.rows.map((row, index) => [...Array.from({ length: width }, (_, at) => row[at]), ...Array.from({ length: own }, () => ({ stringValue: index ? 'NM' : 'My binder' }))]);
     const before = structuredClone(tab.rows), reopened = new CardSheets({ token: 'token', expiresAt: Date.now() + 60000, fetcher: google.fetch }), writes = google.writes;
     let next = await reopened.load(book.id);
-    assert.deepEqual(next.cards, [saved]); assert.equal(google.writes, writes + 1); assert.equal(tab.columns, own ? 27 : 26);
-    assert.deepEqual(tab.rows.map(row => row.slice(0, Z)), before.map(row => row.slice(0, Z)));
-    if (own) assert.deepEqual(tab.rows.map(row => row[Z + 1]), before.map(row => row[Z]));
-    const japanese = card({ language: 'Japanese' });
-    next = await reopened.save(book.id, [{ base: null, card: japanese }]);
-    assert.deepEqual(next.cards, [saved, japanese]); assert.equal(google.writes, writes + 2);
-    assert.deepEqual(tab.rows[2][Z], { stringValue: 'Japanese' });
+    assert.deepEqual(next.cards, [saved]); assert.equal(google.writes, writes + 1); assert.equal(tab.columns, 27 + own);
+    assert.deepEqual(tab.rows[0].slice(24, 27).map(cell => cell.stringValue), ['Record ID', 'Language', 'Condition']);
+    assert.deepEqual(tab.rows.map(row => row.slice(0, width)), before.map(row => row.slice(0, width)));
+    if (own) assert.deepEqual(tab.rows.map(row => row.slice(width + added)), before.map(row => row.slice(width)));
+    const played = card({ language: 'Indonesian', condition: 'LP' });
+    next = await reopened.save(book.id, [{ base: null, card: played }]);
+    assert.deepEqual(next.cards, [saved, played]); assert.equal(google.writes, writes + 2);
+    assert.deepEqual(tab.rows[2].slice(25, 27), [{ stringValue: 'Indonesian' }, { stringValue: 'LP' }]);
   }
 });

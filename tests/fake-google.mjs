@@ -49,7 +49,7 @@ export class FakeGoogle {
       return json({ id: this.id, name: this.title, mimeType: 'application/vnd.google-apps.spreadsheet', trashed: false, capabilities: { canEdit: true } });
     }
     if (url.pathname.endsWith(':batchUpdate')) { this.writes++; body.requests.forEach(request => this.apply(request)); return json({}); }
-    if (url.pathname.endsWith('/values:batchGet')) return json({ valueRanges: url.searchParams.getAll('ranges').map(range => { const tab = this.tab(/'(.+)'/.exec(range)[1]), last = /:([A-Z])$/.exec(range)?.[1], width = last ? last.charCodeAt(0) - 64 : tab.columns; if (width > tab.columns) throw new Error('Range exceeds grid limits.'); return { values: tab.rows.map((_, index) => this.evaluate(tab, index).slice(0, width)) }; }) });
+    if (url.pathname.endsWith('/values:batchGet')) return json({ valueRanges: url.searchParams.getAll('ranges').map(range => { const tab = this.tab(/'(.+)'/.exec(range)[1]), last = /:([A-Z]+)$/.exec(range)?.[1], width = last ? [...last].reduce((sum, letter) => sum * 26 + letter.charCodeAt(0) - 64, 0) : tab.columns; if (width > tab.columns) throw new Error('Range exceeds grid limits.'); return { values: tab.rows.map((_, index) => this.evaluate(tab, index).slice(0, width)) }; }) });
     return json({ spreadsheetId: this.id, properties: { title: this.title }, sheets: this.tabs.map(tab => ({ properties: { sheetId: tab.id, title: tab.title, gridProperties: { rowCount: 1000, columnCount: tab.columns } } })) });
   };
 }

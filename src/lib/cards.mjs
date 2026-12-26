@@ -5,6 +5,8 @@ export const FINISHES = ['Normal', 'Holo', 'Unlimited holo', 'Double holo', 'Rev
 export const STAMPED = 'Stamped', STAMPS = [STAMPED, 'Prerelease', 'Staff', 'Pokémon Center'];
 /** English cards have no language saved, so cards from before languages were added count as English. */
 export const LANGUAGES = ['Japanese', 'Indonesian'];
+/** From best to worst. Blank means it was not entered. */
+export const CONDITIONS = { NM: 'Near mint', LP: 'Lightly played', MP: 'Moderately played', HP: 'Heavily played', DMG: 'Damaged' };
 export const MARKET = 'Market', MANUAL = 'Manual';
 const MAX_CENTS = 100_000_000_00;
 const text = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -56,6 +58,7 @@ export function normalizeCard(raw) {
     finish: FINISHES.find(finish => finish.toLowerCase() === text(raw.finish, 20).toLowerCase()) || 'Normal',
     stamp: text(String(raw.stamp ?? '').replaceAll('·', ' '), 60),
     language: LANGUAGES.find(language => language.toLowerCase() === text(raw.language, 20).toLowerCase()) || '',
+    condition: Object.keys(CONDITIONS).find(key => [key, CONDITIONS[key]].some(name => name.toLowerCase() === text(raw.condition, 20).toLowerCase())) || '',
     boughtOn: toDate(raw.boughtOn), soldOn: toDate(raw.soldOn),
     valueSource: raw.valueSource === MARKET && cardId ? MARKET : MANUAL,
     valuedOn: toDate(raw.valuedOn), cardId,
@@ -133,12 +136,26 @@ export const sameCard = (a, b) => JSON.stringify({ ...normalizeCard(a), id: '' }
 
 const searchable = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 function contains(card, words) {
-  const all = searchable(`${card.name} ${card.set} ${card.number} ${gradeLabel(card)} ${card.finish} ${stampLabel(card)} ${card.language} ${card.notes}`);
+  const all = searchable(`${card.name} ${card.set} ${card.number} ${gradeLabel(card)} ${card.finish} ${stampLabel(card)} ${card.language} ${card.condition} ${card.notes}`);
   return words.every(word => all.includes(word));
 }
-export function filterCards(cards, { query = '', status = 'All', sort = 'recent' } = {}) {
+/** What each filter can match on a card. A graded card matches both "Graded" and its own grade. */
+export const FILTERS = {
+  language: card => [card.language || 'English'],
+  grade: card => isGraded(card) ? ['Graded', gradeLabel(card)] : ['Not graded'],
+  condition: card => [card.condition || 'No condition'],
+};
+// These come first, in this order. Exact grades follow.
+const FIRST = ['English', 'Graded', 'Not graded', 'No condition', ...Object.keys(CONDITIONS)];
+/** The choices worth offering for a filter: only what these cards have. */
+export function filterChoices(cards, key) {
+  const place = value => { const at = FIRST.indexOf(value); return at < 0 ? FIRST.length : at; };
+  return [...new Set(cards.flatMap(FILTERS[key]))].sort((a, b) => place(a) - place(b) || a.localeCompare(b, 'en', { numeric: true }));
+}
+export function filterCards(cards, { query = '', status = 'All', sort = 'recent', filters = {} } = {}) {
   const words = searchable(query).split(/\s+/).map(word => word.replace(/^#(?=.)/, '')).filter(Boolean);
-  const found = cards.filter(card => (status === 'All' || card.status === status) &&
+  const wanted = Object.entries(filters).filter(([, value]) => value);
+  const found = cards.filter(card => (status === 'All' || card.status === status) && wanted.every(([key, value]) => FILTERS[key](card).includes(value)) &&
     (!words.length || contains(card, words)));
   const low = -Infinity;
   const worth = card => (isSold(card) ? card.sold : holdingValue(card)) ?? low;
