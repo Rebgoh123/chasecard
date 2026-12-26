@@ -2,14 +2,16 @@
 
 Track your trading cards, what they cost and what they are worth, saved to your own private Google Sheet. No website account or backend.
 
+![My cards in ChaseCard, with each card's picture, grade, value and cost](docs/screenshots/my-cards.webp)
+
 <p align="center">
-  <img src="https://assets.tcgdex.net/en/sv/sv03.5/199/low.webp" width="150" alt="Charizard ex, 151 #199" title="Charizard ex, 151 #199">
-  <img src="https://assets.tcgdex.net/en/neo/neo3/66/low.webp" width="150" alt="Shining Magikarp, Neo Revelation #66" title="Shining Magikarp, Neo Revelation #66">
-  <img src="https://assets.tcgdex.net/en/sv/svp/044/low.webp" width="150" alt="Charmander, SVP Black Star Promos #044" title="Charmander, SVP Black Star Promos #044">
-  <img src="https://assets.tcgdex.net/en/neo/neo1/9/low.webp" width="150" alt="Lugia, Neo Genesis #9" title="Lugia, Neo Genesis #9">
-  <img src="https://assets.tcgdex.net/en/xy/xyp/XY143/low.webp" width="150" alt="Magikarp, XY Black Star Promos #XY143" title="Magikarp, XY Black Star Promos #XY143">
+  <img src="docs/screenshots/phone.webp" height="380" alt="My cards on a phone">
+  <img src="docs/screenshots/add-card.webp" height="380" alt="Adding a card by searching for shining magikarp">
 </p>
-<p align="center"><sub>Card pictures from <a href="https://tcgdex.dev">TCGdex</a>. © Pokémon / Nintendo / Creatures / GAME FREAK, and not covered by this project's license.</sub></p>
+
+![Summary page with investment, value, profit and a chart over time](docs/screenshots/summary.webp)
+
+<p align="center"><sub>Sample cards and prices. Card pictures from <a href="https://tcgdex.dev">TCGdex</a>. © Pokémon / Nintendo / Creatures / GAME FREAK, and not covered by this project's license.</sub></p>
 
 ## What it does
 
@@ -53,6 +55,8 @@ Run `npm test` and `npm run build` to check changes. See [Run and host your own 
 
 ## Source guide
 
-`src/components/` holds the screens and `src/lib/client.mjs` connects them. In `src/lib/`: `cards.mjs` has the cost and profit rules, `prices.mjs` finds cards and prices, `sheets.mjs` reads and saves the Sheet and photos, `migrate.mjs` reads an older Sheet, `message.mjs` writes the message for sharing a card, `photos.mjs` prepares pictures, `google.mjs` handles sign-in, `storage.mjs` handles this browser's storage and `chart.mjs` draws the chart.
+`src/components/` holds the screens and `src/lib/client.mjs` connects them. In `src/lib/`: `cards.mjs` has the cost and profit rules, `prices.mjs` finds cards and prices, `sheets.mjs` reads and saves the Sheet and photos, `migrate.mjs` reads an older Sheet, `message.mjs` writes the message for sharing a card, `photos.mjs` prepares pictures, `google.mjs` sets the wording for sign-in, `storage.mjs` handles this browser's storage and `chart.mjs` draws the chart.
+
+The Google connection and the bar at the top come from [sheet-connect](https://github.com/Rebgoh123/sheet-connect). To move to a newer version, change its address in `package.json` and run `npm install`.
 
 Not affiliated with Nintendo, Creatures, GAME FREAK or The Pokémon Company. [MIT license](LICENSE)

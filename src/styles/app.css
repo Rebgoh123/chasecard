@@ -1,6 +1,6 @@
 :root { color-scheme:light; }
 body { margin:0; }
-.card-app { --cc-bg:#f6f7fb; --cc-surface:#ffffff; --cc-text:#1b2140; --cc-muted:#646b87; --cc-line:#e4e7f0; --cc-soft:#f6f7fb; --cc-accent:#2b46c8; --cc-on-accent:#ffffff; --cc-paid-bg:#e8f6ee; --cc-paid-text:#1d7446; --cc-unpaid-bg:#fff3d6; --cc-unpaid-text:#845600; color:var(--cc-text); font:14px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; width:100%; max-width:100%; margin-inline:auto; }
+.card-app { --sc-surface:var(--cc-surface); --sc-soft:var(--cc-soft); --sc-line:var(--cc-line); --sc-muted:var(--cc-muted); --sc-accent:var(--cc-accent); --sc-live:var(--cc-paid-text); --cc-bg:#f6f7fb; --cc-surface:#ffffff; --cc-text:#1b2140; --cc-muted:#646b87; --cc-line:#e4e7f0; --cc-soft:#f6f7fb; --cc-accent:#2b46c8; --cc-on-accent:#ffffff; --cc-paid-bg:#e8f6ee; --cc-paid-text:#1d7446; --cc-unpaid-bg:#fff3d6; --cc-unpaid-text:#845600; color:var(--cc-text); font:14px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; width:100%; max-width:100%; margin-inline:auto; }
 .card-app * { box-sizing:border-box; }
 .card-app [hidden] { display:none !important; }
 .card-app h1,.card-app h2,.card-app p { margin:0; }
@@ -11,18 +11,6 @@ body { margin:0; }
 .card-app .cc-header { display:flex; align-items:center; justify-content:space-between; gap:20px; padding:22px 30px 17px; background:var(--cc-surface); }
 .card-app .cc-brand { font-size:18px; font-weight:650; letter-spacing:-.5px; line-height:1.2; }
 .card-app .cc-brand>span { display:block; font-size:9px; letter-spacing:2.5px; font-weight:500; color:var(--cc-muted); margin-top:5px; }
-.card-app .cc-connection { display:flex; align-items:center; gap:7px; color:var(--cc-muted); font-size:12px; }
-.card-app .cc-connection>span:first-child { width:6px; height:6px; border-radius:100%; background:var(--cc-paid-text); }
-.card-app .cc-sheet-connector { background:var(--cc-surface); padding:0 30px 16px; }
-.card-app .cc-sheet-bar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px 24px; padding:12px 16px; border:1px solid var(--cc-line); border-radius:7px; background:var(--cc-soft); }
-.card-app .cc-sheet-state { display:flex; align-items:center; gap:12px; min-width:0; flex:1; }
-.card-app .cc-sheet-state>svg { width:22px; height:22px; flex-shrink:0; color:var(--cc-accent); }
-.card-app .cc-sheet-copy { min-width:0; }
-.card-app #connection-label { font-weight:600; }
-.card-app #connection-summary { font-size:12px; margin-top:3px; overflow-wrap:anywhere; }
-.card-app .cc-sheet-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px 20px; }
-.card-app .cc-sheet-actions>.cc-text-button { min-height:44px; }
-.card-app .cc-sheet-details { max-width:840px; padding:20px 16px 8px; }
 .card-app .cc-tabs { display:flex; padding:0 30px; gap:30px; border-bottom:1px solid var(--cc-line); background:var(--cc-surface); overflow-x:auto; scrollbar-width:thin; }
 .card-app .cc-tab { display:flex; align-items:center; gap:8px; min-height:52px; padding:10px 1px 14px; border:0; border-bottom:2px solid transparent; margin-bottom:-1px; background:transparent; color:var(--cc-muted); font-size:14px; font-weight:500; white-space:nowrap; }
 .card-app .cc-tab svg { width:17px; height:17px; }
@@ -53,31 +41,19 @@ body { margin:0; }
 .card-app .cc-small-badge { display:inline-block; font-size:10px; font-weight:500; border-radius:4px; padding:3px 7px; white-space:nowrap; }
 .card-app .cc-badge-paid { color:var(--cc-paid-text); background:var(--cc-paid-bg); }
 .card-app .cc-empty { text-align:center; padding:45px 0; color:var(--cc-muted); }
-.card-app .cc-sheet-name { display:flex; align-items:center; gap:12px; margin-top:16px; }
-.card-app .cc-sheet-name svg { width:22px; height:22px; color:var(--cc-accent); }
-.card-app .cc-sheet-name strong { font-size:13px; font-weight:500; }
-.card-app .cc-sheet-name .cc-small-badge { margin-left:auto; }
 .card-app a { color:var(--cc-accent); text-decoration:none; }
 .card-app button,.card-app summary,.card-app a { touch-action:manipulation; cursor:pointer; }
 .card-app button:disabled { cursor:default; }
 .card-app :focus-visible { outline:3px solid #2b46c8; outline-offset:3px; }
 .card-app .skip { position:absolute; top:-100px; left:16px; padding:12px; background:var(--cc-surface); z-index:2; }
 .card-app .skip:focus { top:12px; }
-.card-app .cc-connection[data-connected=false]>span:first-child { background:var(--cc-muted); }
 .card-app .field-help { color:var(--cc-muted); font-size:12px; margin-top:10px; }
 .card-app [aria-invalid=true] { border-color:#a13c31 !important; }
 .card-app .notice { color:#85442d; background:#fff1e9; border:1px solid #e8bca7; border-radius:7px; padding:14px 16px; margin-bottom:18px; font-size:13px; }
 .card-app .notice ul { margin:0; padding-left:18px; }
 .card-app .cc-load-more { display:flex; align-items:center; justify-content:space-between; gap:15px; min-height:44px; margin-top:14px; color:var(--cc-muted); font-size:12px; }
 .card-app .cc-load-more[hidden] { display:none; }
-.card-app .cc-sheet-name #open-sheet { display:flex; align-items:center; gap:4px; margin-top:5px; font-size:12px; }
-.card-app .cc-sheet-name #open-sheet svg { width:13px; height:13px; }
 .card-app .sheet-actions { display:flex; gap:20px; flex-wrap:wrap; margin-top:12px; }
-.card-app .sheet-create,.card-app .sheet-existing { display:flex; align-items:end; flex-wrap:wrap; gap:14px; margin-top:18px; }
-.card-app .sheet-create>div,.card-app .sheet-existing>div { flex:1; min-width:180px; }
-.card-app .cc-sheet-choice { margin-top:20px; }
-.card-app .cc-sheet-choice h3 { font-size:14px; margin:0 0 12px; }
-.card-app .cc-sheet-choice .sheet-existing { margin-bottom:12px; }
 .card-app .cc-danger-text { color:#a13c31; }
 .card-app .cc-danger { color:white; background:#a13c31; border-color:#a13c31; }
 .card-app .cc-dialog { width:calc(100% - 32px); max-width:420px; padding:24px; border:1px solid var(--cc-line); border-radius:10px; color:var(--cc-text); }
@@ -97,12 +73,6 @@ body { margin:0; }
 @container (max-width:480px) {
   .card-app .cc-header { display:grid; grid-template-columns:minmax(0,1fr) auto; padding:18px 18px 12px; gap:6px 10px; }
   .card-app .cc-brand { font-size:17px; }
-  .card-app .cc-sheet-connector { padding:0 12px 12px; }
-  .card-app .cc-sheet-bar { align-items:flex-start; gap:8px; padding:12px; }
-  .card-app .cc-sheet-state { flex-basis:100%; }
-  .card-app .cc-sheet-actions { width:100%; justify-content:space-between; gap:8px 12px; }
-  .card-app .cc-sheet-actions>.cc-button { font-size:12px; padding-inline:12px; }
-  .card-app .cc-sheet-details { padding:18px 6px 8px; }
   .card-app .cc-tabs { padding:0 18px; gap:8px; }
   .card-app .cc-tab { font-size:13px; gap:7px; }
   .card-app .cc-tab svg { width:16px; height:16px; }
@@ -115,8 +85,6 @@ body { margin:0; }
   .card-app .cc-text-button,.card-app .cc-notes summary { min-height:44px; }
   .card-app .cc-button { min-height:44px; }
   .card-app .cc-status-filters button { flex:1; min-height:44px; }
-  .card-app .sheet-create>div,.card-app .sheet-existing>div { flex-basis:100%; min-width:0; }
-  .card-app .sheet-create .cc-button,.card-app .sheet-existing .cc-button { width:100%; }
 }
 /* Line notes under the description make rows taller; keep qty, price and amount level with the description field. */
 
@@ -226,9 +194,9 @@ body { margin:0; }
 /* Look: light, card-first */
 .card-app .cc-brand { font-size:21px; font-weight:750; }
 .card-app .cc-header { padding-bottom:10px; }
-.card-app .cc-sheet-bar { padding:8px 0; border:0; background:transparent; }
-.card-app .cc-sheet-state>svg { display:none; }
-.card-app .cc-sheet-connector { padding-bottom:4px; }
+.card-app .sc-bar { padding:8px 0; border:0; background:transparent; }
+.card-app .sc-state>svg { display:none; }
+.card-app .sc-connector { padding-bottom:4px; }
 .card-app .cc-button { border-radius:9px; }
 .card-app .cc-primary { font-weight:600; }
 .card-app .cc-panel { border-radius:14px; }

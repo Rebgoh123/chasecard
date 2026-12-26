@@ -1,12 +1,9 @@
+import { DRIVE, GoogleSheets, SHEETS, SheetsError, isSheetId } from 'sheet-connect';
 import { STATUSES, normalizeCard, normalizeRefund, sameCard, sameRefund, snapshot, toCents, toDate, validateCard } from './cards.mjs';
 
-export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 export const WORKBOOK_VERSION = 'chasecard-v1';
-const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';
-const DRIVE = 'https://www.googleapis.com/drive/v3/files';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
 const MAX_ROWS = 5000;
-const idPattern = /^[a-zA-Z0-9_-]{10,200}$/;
 const uuidPattern = /^[a-f0-9-]{36}$/i;
 
 // Each formula finds its own row, so rows can be sorted, moved or deleted in Google Sheets.
@@ -45,23 +42,6 @@ function cardRow(card) {
 const writeRow = (sheetId, data, index = null) => index === null
   ? { appendCells: { sheetId, rows: [data], fields: 'userEnteredValue' } }
   : { updateCells: { start: { sheetId, rowIndex: index, columnIndex: 0 }, rows: [data], fields: 'userEnteredValue' } };
-
-export class SheetsError extends Error {
-  constructor(message, code = 'google') { super(message); this.name = 'SheetsError'; this.code = code; }
-}
-
-export function requirePrivateFile(file, permissions) {
-  if (file.mimeType !== 'application/vnd.google-apps.spreadsheet' || file.trashed) throw new SheetsError('Choose a Google Sheet.', 'file');
-  if (!file.capabilities?.canEdit) throw new SheetsError('This Google account needs Editor access to the Sheet.', 'permission');
-  if (!Array.isArray(permissions) || !permissions.length) throw new SheetsError('Google could not verify the Sheet’s sharing settings. Ask its owner to check sharing.', 'privacy');
-  if (permissions.some(permission => permission.view === 'published' || permission.role === 'publishedReader')) {
-    throw new SheetsError('This Sheet is published to the web. Stop publishing it in Google Sheets before using it here.', 'privacy');
-  }
-  if (permissions.some(permission => permission.type !== 'user')) {
-    throw new SheetsError('Keep this Sheet restricted to individual people. Remove public links, domain or group access in Google Sheets, then try again.', 'privacy');
-  }
-  return file;
-}
 
 export function parseWorkbook(metadata, ranges) {
   const tabs = Object.fromEntries((metadata.sheets || []).map(sheet => [sheet.properties.title, sheet.properties.sheetId]));
@@ -184,63 +164,8 @@ function planRefunds(workbook, changes) {
   ];
 }
 
-export class CardSheets {
-  constructor({ token, expiresAt, fetcher = globalThis.fetch }) { this.token = token; this.expiresAt = expiresAt; this.fetcher = fetcher.bind(globalThis); this.controller = new AbortController(); }
-  disconnect() { this.token = null; this.controller.abort(); }
-  async request(url, options) {
-    const response = await this.send(url, options);
-    return response.status === 204 ? {} : response.json();
-  }
-  async send(url, options = {}) {
-    if (!this.token || Date.now() >= this.expiresAt) throw new SheetsError('Your Google connection expired. Reconnect to continue.', 'expired');
-    const target = new URL(url);
-    if (!['https://sheets.googleapis.com', 'https://www.googleapis.com', 'https://openidconnect.googleapis.com'].includes(target.origin)) throw new SheetsError('Invalid Google API address.', 'validation');
-    let response;
-    try {
-      response = await this.fetcher(target.href, { ...options, signal: AbortSignal.any([this.controller.signal, AbortSignal.timeout(25000)]), cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers, Authorization: `Bearer ${this.token}` } });
-    } catch {
-      if (this.controller.signal.aborted) throw new SheetsError('Google disconnected.', 'disconnected');
-      throw new SheetsError('Google could not be reached. Check your connection and try again.', 'network');
-    }
-    if (!response.ok) {
-      if (response.status === 401) { this.token = null; throw new SheetsError('Your Google connection expired. Reconnect to continue.', 'expired'); }
-      if ([403, 404].includes(response.status)) throw new SheetsError('This account cannot access that Sheet. Check its sharing permissions and choose it through Google again.', 'permission');
-      if (response.status === 429) throw new SheetsError('Google is busy. Wait a moment, then try again.', 'busy');
-      throw new SheetsError('Google could not finish this action. Please try again.', 'google');
-    }
-    return response;
-  }
-  async user() {
-    const user = await this.request('https://openidconnect.googleapis.com/v1/userinfo');
-    if (!user.sub || user.email_verified !== true) throw new SheetsError('Google could not verify this account.', 'permission');
-    return { id: user.sub, email: user.email };
-  }
-  async privateFile(id) {
-    if (!idPattern.test(id)) throw new SheetsError('Invalid Sheet ID.', 'validation');
-    const [file, permissions] = await Promise.all([this.request(`${DRIVE}/${id}?fields=id,name,mimeType,trashed,capabilities(canEdit)`), this.sharing(id)]);
-    return requirePrivateFile(file, permissions);
-  }
-  async sharing(id) {
-    const permissions = [];
-    let pageToken;
-    do {
-      const query = new URLSearchParams({ fields: 'permissions(type,role,view),nextPageToken', includePermissionsForView: 'published', pageSize: '100', ...(pageToken ? { pageToken } : {}) });
-      const page = await this.request(`${DRIVE}/${id}/permissions?${query}`);
-      permissions.push(...(page.permissions || [])); pageToken = page.nextPageToken;
-    } while (pageToken);
-    return permissions;
-  }
-  async list() {
-    const query = new URLSearchParams({ q: `trashed = false and mimeType = 'application/vnd.google-apps.spreadsheet' and appProperties has { key='chaseCard' and value='${WORKBOOK_VERSION}' }`, fields: 'files(id,name),nextPageToken', pageSize: '100' });
-    const files = [];
-    let page;
-    do {
-      page = await this.request(`${DRIVE}?${query}`);
-      files.push(...(page.files || []));
-      if (page.nextPageToken) query.set('pageToken', page.nextPageToken);
-    } while (page.nextPageToken);
-    return files;
-  }
+export class CardSheets extends GoogleSheets {
+  list() { return this.marked({ chaseCard: WORKBOOK_VERSION }); }
   async load(id) {
     // A Sheet already opened here is read while its sharing is checked. Nothing read is used unless the check passes.
     const early = this.known === id ? this.read(id) : null;
@@ -297,7 +222,7 @@ export class CardSheets {
   batch(id, requests) { return this.request(`${SHEETS}/${id}:batchUpdate`, { method: 'POST', body: JSON.stringify({ requests }) }); }
   /** Read every tab of another Sheet. It is only read, and a problem with it never affects this connection. */
   async readOther(id) {
-    if (!idPattern.test(id)) throw new SheetsError('Invalid Sheet ID.', 'validation');
+    if (!isSheetId(id)) throw new SheetsError('Invalid Sheet ID.', 'validation');
     try {
       const file = await this.request(`${DRIVE}/${id}?fields=mimeType`);
       if (file.mimeType !== 'application/vnd.google-apps.spreadsheet') throw new SheetsError('That is an Excel file. Open it in Google Sheets, choose File → Save as Google Sheets, then pick the new copy.', 'file');
@@ -328,7 +253,7 @@ export class CardSheets {
       const boundary = `chasecard-${crypto.randomUUID()}`;
       const body = new Blob([`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: image/jpeg\r\n\r\n`, blob, `\r\n--${boundary}--`]);
       const file = await this.request(`${UPLOAD}?uploadType=multipart&fields=id`, { method: 'POST', body, headers: { 'Content-Type': `multipart/related; boundary=${boundary}` } });
-      if (!idPattern.test(file.id || '')) throw new SheetsError('Google did not save the photo. Please try again.', 'photo');
+      if (!isSheetId(file.id)) throw new SheetsError('Google did not save the photo. Please try again.', 'photo');
       return `drive:${file.id}`;
     } catch (error) {
       this.folder = null;

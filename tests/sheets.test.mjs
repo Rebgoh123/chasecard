@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeCard } from '../src/lib/cards.mjs';
-import { CardSheets, requirePrivateFile } from '../src/lib/sheets.mjs';
+import { requirePrivateFile } from 'sheet-connect';
+import { CardSheets } from '../src/lib/sheets.mjs';
 import { loadDevice, loadSession, saveDevice, saveSession } from '../src/lib/storage.mjs';
 import { FakeGoogle } from './fake-google.mjs';
 
