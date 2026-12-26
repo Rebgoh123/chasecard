@@ -16,18 +16,24 @@ export async function setNames(fetcher = fetch) {
   sets ??= get(`${CARDS}/sets`, fetcher).then(list => new Map(list.map(set => [set.id, set.name])));
   try { return await sets; } catch { sets = undefined; return new Map(); }
 }
-/** "charizard 199" and "charizard 199/165" search by name and card number. */
+/** "charizard 199", "charizard 199/165", "magikarp XY143" and "magikarp xy 143" search by name and card number. */
 export function splitSearch(query) {
-  const match = /^(.*\D)\s+#?0*(\d+)(?:\/\w+)?$/.exec(query.trim());
-  return match ? { name: match[1].trim(), number: match[2] } : { name: query.trim(), number: '' };
+  const match = /^(.+?)\s+#?((?:xy|sm|swsh|svp|sv|bw|hgss|dp|mep|tg|gg|rc)\s*|[a-z]{1,4})?0*(\d+)(?:\/\w+)?$/i.exec(query.trim());
+  return match ? { name: match[1].trim(), prefix: (match[2] || '').trim().toLowerCase(), number: match[3] } : { name: query.trim(), prefix: '', number: '' };
+}
+/** Letters may be part of the card number (XY143) or name the set (svp 085). Without letters, any set's number matches. */
+function hasNumber(card, prefix, number) {
+  const [, letters, digits] = /^([a-z]*)0*(.*)$/i.exec(card.localId);
+  if (digits !== number) return false;
+  return !prefix || letters.toLowerCase() === prefix || (!letters && card.id.toLowerCase().startsWith(`${prefix}-`));
 }
 export async function searchCards(query, fetcher = fetch) {
-  const { name, number } = splitSearch(query);
+  const { name, prefix, number } = splitSearch(query);
   if (name.length < 2) return [];
   const params = new URLSearchParams({ name });
   const list = await get(`${CARDS}/cards?${params}`, fetcher);
   return list
-    .filter(card => !card.image?.includes('/tcgp/') && (!number || card.localId.replace(/^0+/, '') === number))
+    .filter(card => !card.image?.includes('/tcgp/') && (!number || hasNumber(card, prefix, number)))
     // Pocket (digital only) cards without a picture still belong to sets such as A1 or B2a.
     .filter(card => !/^(?:[AB]\d+[ab]?|P-[AB])-/.test(card.id))
     .sort((a, b) => !!b.image - !!a.image)
