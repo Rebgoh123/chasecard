@@ -47,3 +47,7 @@ test('search and sorting', () => {
   assert.deepEqual(filterCards(list).map(item => item.name), ['Umbreon', 'Pikachu', 'Charizard']);
 });
 test('chart axis uses round steps', () => { assert.equal(axisStep(450000), 200000); assert.equal(axisStep(0), 50); });
+test('finds saved cards by number, finish and stamp', () => {
+  const list = [normalizeCard({ id: '1', name: 'Charmander', number: '044', finish: 'Holo', stamp: 'Pokémon Center' }), normalizeCard({ id: '2', name: 'Magikarp', number: 'XY143', finish: 'Double holo' })];
+  for (const [query, name] of [['pokemon center', 'Charmander'], ['stamp', 'Charmander'], ['double holo', 'Magikarp'], ['#xy143', 'Magikarp']]) assert.deepEqual(filterCards(list, { query }).map(item => item.name), [name]);
+});

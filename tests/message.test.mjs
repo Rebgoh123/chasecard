@@ -13,3 +13,6 @@ test('the message includes known details and never what was paid', () => {
 test('custom messages keep unknown fields, card braces and blank lines', () => {
   assert.equal(cardMessage(card({ name: '{price} & co', value: 100 }), 'Selling {name} ({grade}) today\n\n{set}\n{cost} {toString} {notes}\nThanks'), 'Selling {price} & co today\n\n{cost} {toString} {notes}\nThanks');
 });
+test('mentions the stamp with the finish', () => {
+  assert.equal(cardMessage(card({ finish: 'Holo', stamp: 'Staff' }), '{finish}'), 'Holo, Staff stamp'); assert.equal(cardMessage(card({ stamp: 'Stamped' }), '{finish}'), 'Stamped');
+});

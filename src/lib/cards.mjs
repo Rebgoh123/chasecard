@@ -1,6 +1,8 @@
 export const STATUSES = ['Holding', 'At grading', 'Pending sale', 'Sold'];
 export const GRADERS = ['PSA', 'BGS', 'CGC', 'SGC', 'TAG', 'ACE', 'ARS', 'Other'];
-export const FINISHES = ['Normal', 'Holo', 'Reverse holo', '1st edition'];
+export const FINISHES = ['Normal', 'Holo', 'Unlimited holo', 'Double holo', 'Reverse holo', '1st edition'];
+/** Stamps to choose from for any card. The card database adds the ones it knows for a linked card. */
+export const STAMPED = 'Stamped', STAMPS = [STAMPED, 'Prerelease', 'Staff', 'Pokémon Center'];
 export const MARKET = 'Market', MANUAL = 'Manual';
 const MAX_CENTS = 100_000_000_00;
 const text = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -50,6 +52,7 @@ export function normalizeCard(raw) {
     grader: GRADERS.find(grader => grader.toLowerCase() === text(raw.grader, 20).toLowerCase()) || (text(raw.grader, 20) ? 'Other' : ''),
     grade: text(raw.grade, 20), set: text(raw.set, 120), number: text(raw.number, 30),
     finish: FINISHES.find(finish => finish.toLowerCase() === text(raw.finish, 20).toLowerCase()) || 'Normal',
+    stamp: text(String(raw.stamp ?? '').replaceAll('·', ' '), 60),
     boughtOn: toDate(raw.boughtOn), soldOn: toDate(raw.soldOn),
     valueSource: raw.valueSource === MARKET && cardId ? MARKET : MANUAL,
     valuedOn: toDate(raw.valuedOn), cardId,
@@ -71,6 +74,7 @@ export const isSold = card => card.status === 'Sold';
 export const isPending = card => card.status === 'Pending sale';
 const afterFees = card => card.sold === null ? null : card.sold - card.fees;
 export const holdingValue = card => isPending(card) ? afterFees(card) : card.value;
+export const stampLabel = card => !card.stamp || card.stamp === STAMPED ? card.stamp : `${card.stamp} stamp`;
 export const isGraded = card => !!card.grader;
 export const totalCost = card => card.purchase + card.grading + card.other;
 /** Sold: money made after costs and fees. Held: paper gain. Null when the price is unknown. */
@@ -124,10 +128,15 @@ export function upsertHistory(history, entry) {
 /** Compare contents, ignoring the ID. Used to notice edits made in the Sheet or on another device. */
 export const sameCard = (a, b) => JSON.stringify({ ...normalizeCard(a), id: '' }) === JSON.stringify({ ...normalizeCard(b), id: '' });
 
+const searchable = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+function contains(card, words) {
+  const all = searchable(`${card.name} ${card.set} ${card.number} ${gradeLabel(card)} ${card.finish} ${stampLabel(card)} ${card.notes}`);
+  return words.every(word => all.includes(word));
+}
 export function filterCards(cards, { query = '', status = 'All', sort = 'recent' } = {}) {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = searchable(query).split(/\s+/).map(word => word.replace(/^#(?=.)/, '')).filter(Boolean);
   const found = cards.filter(card => (status === 'All' || card.status === status) &&
-    words.every(word => `${card.name} ${card.set} ${card.number} ${gradeLabel(card)} ${card.notes}`.toLowerCase().includes(word)));
+    (!words.length || contains(card, words)));
   const low = -Infinity;
   const worth = card => (isSold(card) ? card.sold : holdingValue(card)) ?? low;
   if (sort === 'recent') return found.reverse();

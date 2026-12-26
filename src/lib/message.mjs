@@ -1,4 +1,4 @@
-import { gradeLabel, holdingValue, isPending, isSold, money } from './cards.mjs';
+import { gradeLabel, holdingValue, isPending, isSold, money, stampLabel } from './cards.mjs';
 
 export const MAX_TEMPLATE = 1000;
 const price = card => isSold(card) || isPending(card) ? card.sold : holdingValue(card);
@@ -8,7 +8,7 @@ export const MESSAGE_FIELDS = {
   grade: { label: 'Grade', value: gradeLabel },
   set: { label: 'Set', value: card => card.set },
   number: { label: 'Card number', value: card => card.number && `#${card.number}` },
-  finish: { label: 'Finish', value: card => card.finish === 'Normal' ? '' : card.finish },
+  finish: { label: 'Finish', value: card => [card.finish === 'Normal' ? '' : card.finish, stampLabel(card)].filter(Boolean).join(', ') },
   quantity: { label: 'Quantity', value: card => card.quantity > 1 ? String(card.quantity) : '' },
   price: { label: 'Price', value: card => price(card) === null ? '' : money(price(card)) },
 };

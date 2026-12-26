@@ -1,5 +1,5 @@
-import { MANUAL, MARKET, filterCards, fromCents, gradeLabel, holdingValue, isGraded, isPending, isPhoto, isSold, money, normalizeCard, normalizeRefund, percent, profit, roi, signedMoney, snapshot, summarize, toCents, today, totalCost, upsertHistory, validateCard } from './cards.mjs';
-import { finishesOf, getCard, getRates, marketPrice, searchCards, setNames } from './prices.mjs';
+import { MANUAL, MARKET, STAMPS, filterCards, fromCents, gradeLabel, holdingValue, isGraded, isPending, isPhoto, isSold, money, normalizeCard, normalizeRefund, percent, profit, roi, signedMoney, snapshot, stampLabel, summarize, toCents, today, totalCost, upsertHistory, validateCard } from './cards.mjs';
+import { findCards, finishesOf, getCard, getRates, lookupQueries, marketPrice, matchVersion, setNames, stampsOf, versionDetails, versionsOf } from './prices.mjs';
 import { clearSession, loadDevice, loadSession, saveDevice, saveSession } from './storage.mjs';
 import { CardSheets } from './sheets.mjs';
 import { chooseSheet, prepareGoogle, preparePicker } from './google.mjs';
@@ -114,6 +114,10 @@ function renderStats(total) {
 }
 // A steady colour for cards without a picture, so each keeps its own look.
 const tint = name => [...name].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)) % 997, 7) % 6;
+/** Number, finish and stamp, each in its own colour. */
+const chips = (card, plain = false) => [['number', card.number && `#${card.number}`], ['finish', card.finish === 'Normal' && !plain ? '' : card.finish], ['stamp', stampLabel(card)]].filter(([, label]) => label).map(([kind, label]) => {
+  const chip = Object.assign(document.createElement('span'), { className: 'cc-chip', textContent: label }); chip.dataset.kind = kind; return chip;
+});
 function cardTile(card) {
   const item = $('card-row').content.firstElementChild.cloneNode(true), sold = isSold(card), pending = isPending(card), gain = profit(card), rate = roi(card);
   const find = selector => item.querySelector(selector), art = find('.cc-art'), image = find('img'), grade = find('.cc-grade'), tag = find('.cc-status-tag');
@@ -123,15 +127,18 @@ function cardTile(card) {
   grade.textContent = gradeLabel(card); grade.hidden = !isGraded(card); grade.dataset.grade = Number(card.grade) === 10 ? 'top' : '';
   tag.textContent = card.status; tag.hidden = card.status === 'Holding'; tag.dataset.status = card.status;
   find('.cc-card-name').textContent = card.name;
-  find('.cc-card-set').textContent = [card.set, card.number ? `#${card.number}` : '', card.finish !== 'Normal' ? card.finish : '', card.quantity > 1 ? `×${card.quantity}` : ''].filter(Boolean).join(' · ');
+  find('.cc-card-set').textContent = [card.set, card.quantity > 1 ? `×${card.quantity}` : ''].filter(Boolean).join(' · ');
+  find('.cc-tags').replaceChildren(...chips(card));
   const amount = sold ? card.sold : holdingValue(card), value = find('[data-part=value]'), change = find('[data-part=gain]');
   value.textContent = amount === null ? 'No value yet' : money(amount); value.classList.toggle('cc-unknown', amount === null);
   change.textContent = gain === null ? '' : rate === null ? signedMoney(gain) : percent(rate); change.title = gain === null ? '' : signedMoney(gain); tone(change, gain);
   find('[data-part=cost]').textContent = `Cost ${money(totalCost(card))}`;
   item.title = card.notes;
+  // A linked card without a picture has none in the database either, so there is nothing to find.
+  find('.cc-find-picture').hidden = !!card.image || !!card.cardId;
   for (const button of item.querySelectorAll('button')) {
     button.dataset.id = card.id;
-    const label = { edit: 'Edit', sell: 'Mark sold', share: 'Share', delete: 'Delete' }[button.dataset.action];
+    const label = { edit: 'Edit', find: 'Find picture', sell: 'Mark sold', share: 'Share', delete: 'Delete' }[button.dataset.action];
     button.setAttribute('aria-label', button.dataset.action === 'edit' ? `Edit ${card.name}${isGraded(card) ? `, ${gradeLabel(card)}` : ''}, ${card.status}` : `${label}: ${card.name}`);
     if (button.dataset.action !== 'edit') button.title = label;
     if (button.dataset.action === 'sell' && sold) button.style.visibility = 'hidden';
@@ -166,6 +173,7 @@ $('card-list').addEventListener('click', event => {
   if (card && button.dataset.action === 'share') { openShare(card); return; }
   if (!card || !canEdit()) return;
   if (button.dataset.action === 'delete') openDelete(card); else openForm(card, button.dataset.action === 'sell');
+  if (button.dataset.action === 'find') void findPicture(card);
 });
 
 /* ---------- Reports ---------- */
@@ -235,12 +243,17 @@ new ResizeObserver(() => { if (history().length > 1 && !$('reports-panel').hidde
 
 /* ---------- Add and edit ---------- */
 const AMOUNTS = ['purchase', 'grading', 'other', 'value', 'sold', 'fees'];
-const TEXTS = ['name', 'quantity', 'set', 'number', 'finish', 'status', 'grader', 'grade', 'boughtOn', 'soldOn', 'notes'];
+const TEXTS = ['name', 'quantity', 'set', 'number', 'finish', 'stamp', 'status', 'grader', 'grade', 'boughtOn', 'soldOn', 'notes'];
 const LABELS = { purchase: 'Purchase', grading: 'Grading', other: 'Other costs', value: 'Est. current value', sold: 'Sold price', fees: 'Selling fees' };
 
+function showStamps(chosen, details) {
+  $('f-stamp').replaceChildren(new Option('No stamp', ''), ...[...new Set([...(details ? stampsOf(details) : []), ...STAMPS, chosen])].filter(Boolean).map(stamp => new Option(stamp)));
+  $('f-stamp').value = chosen;
+}
 function openForm(card = null, selling = false) {
   const source = card || normalizeCard({ name: 'new', boughtOn: today() });
   editing = { base: card, id: /^[a-f0-9-]{36}$/i.test(card?.id || '') ? card.id : crypto.randomUUID(), linked: { cardId: source.cardId, image: isPhoto(source.image) ? '' : source.image }, photo: isPhoto(source.image) ? { image: source.image } : null, photoNote: '', source: source.valueSource, valuedOn: source.valuedOn, valueText: '', details: null, token: 0, selling };
+  showStamps(source.stamp);
   for (const key of TEXTS) $(`f-${key}`).value = source[key];
   for (const key of AMOUNTS) $(`f-${key}`).value = ['value', 'sold'].includes(key) || source[key] ? fromCents(source[key]) : '';
   if (!card) $('f-name').value = '';
@@ -252,9 +265,12 @@ function openForm(card = null, selling = false) {
   for (const id of ['lookup', 'photo-field', 'main-fields', 'cost-fields']) $(id).hidden = selling;
   $('selling-card').hidden = !selling;
   if (selling) { const [name, detail] = $('selling-card').children; name.textContent = card.name; detail.textContent = [gradeLabel(card), card.quantity > 1 ? `All ${card.quantity} copies` : '', `Cost ${money(totalCost(card))}`].filter(Boolean).join(' · '); }
-  $('search-status').textContent = 'Fills in the picture, set and number. English cards only; type anything else in below.';
+  $('search-status').textContent = SEARCH_HELP;
   updateForm(); $('card-dialog').showModal(); if (!selling) void setNames();
   $(selling ? 'f-sold' : card ? 'f-name' : 'card-search').focus();
+  // The database may know this card's own stamps. Without them the usual list still works.
+  const session = editing;
+  if (source.cardId && !selling) getCard(source.cardId).then(details => { if (session === editing && session.linked.cardId === details.id) { session.details = details; showStamps($('f-stamp').value, details); } }, () => {});
 }
 function readForm() {
   const raw = Object.fromEntries(TEXTS.map(key => [key, $(`f-${key}`).value])), errors = [];
@@ -291,7 +307,8 @@ function updateForm() {
   $('linked-card').hidden = !linked || editing.selling;
   const picture = $('photo-image');
   if (editing.photo?.url) { picture.removeAttribute('srcset'); picture.src = editing.photo.url; picture.hidden = false; }
-  else showPicture(picture, editing.photo?.image || editing.linked.image, '64px');
+  else showPicture(picture, editing.photo?.image || editing.linked.image, '80px');
+  $('photo-open').disabled = picture.hidden;
   $('take-photo').disabled = $('choose-photo').disabled = busy || !workbook; $('remove-photo').hidden = !editing.photo; $('remove-photo').disabled = busy;
   $('photo-help').textContent = editing.photoNote || (workbook ? 'Kept privately in your Google Drive.' : 'Connect your Google Sheet to add your own photo.');
   $('linked-text').textContent = 'Linked to the card database';
@@ -302,26 +319,86 @@ $('card-form').addEventListener('input', event => {
   if (event.target.id === 'f-value') editing.priceNote = '';
   updateForm();
 });
-for (const id of ['f-finish', 'f-quantity']) $(id).addEventListener('change', () => { if (editing.source === MARKET && $('f-value').value === editing.valueText) void applyMarket(); });
+for (const id of ['f-finish', 'f-stamp', 'f-quantity']) $(id).addEventListener('change', () => { if (editing.source === MARKET && $('f-value').value === editing.valueText) void applyMarket(); });
 
-async function runSearch() {
-  const query = $('card-search').value, session = editing, token = ++session.token;
-  $('search-status').textContent = 'Searching…'; $('search-results').replaceChildren();
-  try {
-    const results = await searchCards(query);
-    if (session !== editing || token !== session.token) return;
-    $('search-status').textContent = results.length ? (results.length === 24 ? 'Showing the first 24. Search with both the name and card number to narrow it down.' : 'Choose a card to fill in its details.') : 'No matches. Check the spelling, or type the card in below.';
-    $('search-results').replaceChildren(...results.map(result => {
-      const item = document.createElement('li'), button = document.createElement('button'), image = document.createElement('img'), copy = document.createElement('span'), name = document.createElement('strong'), detail = document.createElement('small');
-      button.type = 'button'; image.alt = ''; image.width = 44; image.height = 61; image.loading = 'lazy'; image.referrerPolicy = 'no-referrer';
-      if (result.image) image.src = `${result.image}/low.webp`; else image.hidden = true;
-      name.textContent = result.name; detail.textContent = `#${result.number}`;
-      void setNames().then(names => { if (names.has(result.setId)) detail.textContent = `${names.get(result.setId)} · #${result.number}`; });
-      copy.append(name, detail); button.append(image, copy); button.addEventListener('click', () => pick(result)); item.append(button); return item;
-    }));
-  } catch (error) { if (session === editing && token === session.token) $('search-status').textContent = error.message; }
+const SEARCH_HELP = 'Fills in the picture, set and number. English cards only; type anything else in below.', SEARCH_DELAY = 400;
+let searchTimer;
+/** Looks a saved card up by what is already known, showing the first search that finds anything. */
+async function findPicture(card) {
+  const session = editing, box = $('card-search');
+  box.focus();
+  const queries = lookupQueries(card);
+  for (const query of queries) {
+    box.value = query;
+    await runSearch();
+    if (session !== editing || box.value !== query || $('search-results').childElementCount) return;
+  }
+  box.value = queries[0] || '';
+  $('search-status').textContent = 'No matches for this name. Try the Pokémon name and number printed on the card, or add your own photo.';
 }
-async function pick(result) {
+async function runSearch() {
+  clearTimeout(searchTimer);
+  if (!editing) return;
+  const query = $('card-search').value, session = editing, token = ++session.token;
+  if (query.trim().length < 2) { $('search-status').textContent = SEARCH_HELP; $('search-results').replaceChildren(); return; }
+  // Earlier results stay until the new ones arrive, so the list does not flicker while typing.
+  $('search-status').textContent = 'Searching…';
+  try {
+    const wanted = await findCards(query), { results } = wanted;
+    if (session !== editing || token !== session.token) return;
+    const version = [wanted.finish?.toLowerCase(), wanted.stamp && (wanted.stamp === 'Stamped' ? 'stamped' : stampLabel(wanted))].filter(Boolean).join(', ');
+    const found = new Map(), message = results.length ? version ? `${wanted.listed ? `Showing cards listed as ${version}${wanted.more ? ', from the first 24 matches. Add the card number to narrow it down' : ''}.` : `The database lists none of these as ${version}, so check your card.`}` : (results.length === 24 ? 'Showing the first 24. Search with both the name and card number to narrow it down.' : 'Choose your exact version to fill in the details.') : 'No matches. Check the spelling, or type the card in below.';
+    // The first few arrive with their versions, so nothing moves under a tap. The rest open out as they are scrolled to.
+    await Promise.race([Promise.all(results.slice(0, FIRST).map(result => versionDetails(result.id).then(card => found.set(result.id, card), () => {}))), new Promise(done => setTimeout(done, 3000))]);
+    if (session !== editing || token !== session.token) return;
+    $('search-status').textContent = message;
+    inView.disconnect();
+    $('search-results').replaceChildren(...results.flatMap(result => {
+      const card = found.get(result.id);
+      if (card) return versionItems(result, card, wanted);
+      const item = resultItem(result, wanted);
+      showing.set(item, async () => { try { item.replaceWith(...versionItems(result, await versionDetails(result.id), wanted)); } catch { /* The card can still be chosen. */ } });
+      inView.observe(item); return item;
+    }));
+  } catch (error) { if (session === editing && token === session.token) { $('search-status').textContent = error.message; $('search-results').replaceChildren(); } }
+}
+/** One search result: a card, or one version of it. */
+function resultItem(result, version, exact = false) {
+  const item = document.createElement('li'), button = document.createElement('button'), zoom = document.createElement('button'), image = document.createElement('img'), name = document.createElement('strong'), detail = document.createElement('small'), marks = document.createElement('span');
+  const labels = chips({ number: result.number, finish: exact ? version.finish : 'Normal', stamp: exact ? version.stamp : '' }, exact);
+  const label = [result.name, ...labels.map(chip => chip.textContent)].join(' ');
+  button.type = zoom.type = 'button'; button.className = 'cc-result-pick'; zoom.className = 'cc-result-picture'; zoom.setAttribute('aria-label', `Show a bigger picture of ${label}`);
+  image.alt = ''; image.width = 64; image.height = 89; image.loading = 'lazy'; image.referrerPolicy = 'no-referrer';
+  if (result.image) image.src = `${result.image}/low.webp`; else zoom.hidden = true;
+  zoom.append(image); zoom.addEventListener('click', () => showLarge(result.name, [detail.textContent, ...labels.map(chip => chip.textContent)].filter(Boolean).join(' · '), image.src, `${result.image}/high.webp`, () => pick(result, version)));
+  name.textContent = result.name; marks.className = 'cc-tags'; marks.append(...labels);
+  void setNames().then(names => { if (names.has(result.setId)) detail.textContent = names.get(result.setId); });
+  button.append(name, detail, marks); button.addEventListener('click', () => pick(result, version)); item.append(zoom, button); return item;
+}
+/** Each version as its own result. A search for one finish or stamp shows only the versions that match it. */
+function versionItems(result, card, wanted) {
+  const all = versionsOf(card), match = wanted.listed && matchVersion(card, wanted);
+  const some = match ? all.filter(version => (!wanted.finish || version.finish === match.finish) && (!wanted.stamp || (wanted.stamp === 'Stamped' ? version.stamp : version.stamp === match.stamp))) : [];
+  return (some.length ? some : all).map(version => resultItem(result, version, true));
+}
+// Versions need a request per card, so later results ask only once they are about to be seen.
+const FIRST = 6, showing = new WeakMap(), inView = new IntersectionObserver(seen => { for (const { target, isIntersecting } of seen) if (isIntersecting) { inView.unobserve(target); void showing.get(target)?.(); } }, { root: $('search-results'), rootMargin: '250px' });
+/** A card's picture, big enough to tell versions apart. The small one shows until the large one arrives. */
+function showLarge(name, detail, small, large, choose = null) {
+  const image = $('picture-large'); image.src = small;
+  if (large) { const next = new Image(); next.referrerPolicy = 'no-referrer'; next.onload = () => { if (image.src === small) image.src = large; }; next.src = large; }
+  $('picture-name').textContent = name; $('picture-detail').textContent = detail;
+  $('picture-choose').hidden = !choose; $('picture-choose').onclick = () => { $('picture-dialog').close(); choose(); };
+  $('picture-dialog').showModal();
+}
+$('photo-open').addEventListener('click', () => {
+  const image = $('photo-image'); if (image.hidden || !editing) return;
+  const own = editing.photo || !editing.linked.image;
+  showLarge($('f-name').value || 'Card picture', [$('f-set').value, $('f-number').value && `#${$('f-number').value}`].filter(Boolean).join(' · '), own ? image.src : `${editing.linked.image}/low.webp`, own ? '' : `${editing.linked.image}/high.webp`);
+});
+$('picture-dialog').addEventListener('click', event => { if (event.target === event.currentTarget) event.currentTarget.close(); });
+async function pick(result, wanted) {
+  clearTimeout(searchTimer);
   const session = editing, token = ++session.token;
   $('search-status').textContent = 'Loading card…';
   try {
@@ -331,30 +408,40 @@ async function pick(result) {
     // Keep the name already chosen for a saved card.
     if (!session.base) $('f-name').value = details.name;
     $('f-set').value = details.set?.name || ''; $('f-number').value = details.localId;
-    const finishes = finishesOf(details); if (!finishes.includes($('f-finish').value)) $('f-finish').value = finishes[0];
-    $('search-results').replaceChildren(); $('search-status').textContent = `Filled in ${details.name} from ${details.set?.name || 'the card database'}.`;
+    const version = matchVersion(details, wanted);
+    showStamps(version.stamp ?? $('f-stamp').value, details);
+    const finishes = finishesOf(details); const finish = $('f-finish').value;
+    // A finish saved earlier, or one the database does not list, is the person's own choice.
+    if (version.finish) $('f-finish').value = version.finish;
+    else if (!finishes.includes(finish) && finish !== 'Double holo' && !(session.base && finish !== 'Normal')) $('f-finish').value = finishes[0];
+    $('search-results').replaceChildren(); $('search-status').textContent = `Filled in ${details.name} from ${details.set?.name || 'the card database'}.${details.image ? '' : ' It has no picture there, so add your own photo.'}${wanted.finish && !version.finish ? ` The database lists no ${wanted.finish.toLowerCase()} version, so check the finish.` : ''}`;
     updateForm();
     if (!$('f-grader').value && !$('value-fields').hidden && (!$('f-value').value || session.source === MARKET)) await applyMarket();
     $('f-purchase').focus();
   } catch (error) { if (session === editing && token === session.token) $('search-status').textContent = error.message; }
 }
 async function applyMarket() {
-  const session = editing, finish = $('f-finish').value, quantity = Number($('f-quantity').value) || 1;
+  const session = editing, finish = $('f-finish').value, stamp = $('f-stamp').value, quantity = Number($('f-quantity').value) || 1;
   if (!session.linked.cardId || $('f-grader').value) return;
   $('use-market').disabled = true; session.priceNote = 'Getting the market price…'; updateForm();
   try {
     if (session.details?.id !== session.linked.cardId) session.details = await getCard(session.linked.cardId);
-    const price = marketPrice(session.details, finish, await getRates());
-    if (session !== editing) return;
+    const price = marketPrice(session.details, finish, await getRates(), stamp);
+    // A finish, stamp or quantity changed meanwhile has its own lookup.
+    if (session !== editing || finish !== $('f-finish').value || stamp !== $('f-stamp').value || quantity !== (Number($('f-quantity').value) || 1)) return;
     if (price) {
       $('f-value').value = session.valueText = fromCents(price.cents * quantity); session.source = MARKET; session.valuedOn = today();
-      session.priceNote = `${price.source} market price${quantity > 1 ? ` for ${quantity} copies` : ''}, converted to S$. This is for an ungraded card in near mint condition.`;
-    } else session.priceNote = `No market price for the ${finish.toLowerCase()} version. Try another finish, or type your own estimate.`;
+      session.priceNote = `${price.source} market price${quantity > 1 ? ` for ${quantity} copies` : ''}, converted to S$. This is for an ungraded card in near mint condition.${price.source === 'Cardmarket' && session.details.variants?.firstEdition ? ' Cardmarket mixes 1st edition and unlimited sales, so check it.' : ''}`;
+    } else {
+      // Never leave another finish's market price behind. An amount the person typed stays.
+      if (session.source === MARKET && $('f-value').value === session.valueText) $('f-value').value = session.valueText = '';
+      session.priceNote = `No market price for the ${stamp ? 'stamped ' : ''}${finish.toLowerCase()} version. Type your own estimate.`;
+    }
   } catch (error) { session.priceNote = error.message; }
   finally { if (session === editing) { $('use-market').disabled = false; updateForm(); } }
 }
 $('use-market').addEventListener('click', applyMarket);
-$('card-search-button').addEventListener('click', runSearch);
+$('card-search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, SEARCH_DELAY); });
 $('card-search').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); void runSearch(); } });
 $('unlink-card').addEventListener('click', () => { editing.linked = { cardId: '', image: '' }; editing.source = MANUAL; editing.details = null; editing.priceNote = ''; updateForm(); });
 $('card-form').addEventListener('submit', async event => {
@@ -505,7 +592,7 @@ $('update-prices').addEventListener('click', () => working(async () => {
   let missing = 0;
   for (const card of list) {
     if (!details.has(card.cardId)) continue;
-    const price = marketPrice(details.get(card.cardId), card.finish, rates);
+    const price = marketPrice(details.get(card.cardId), card.finish, rates, card.stamp);
     if (!price) { missing++; continue; }
     changes.push({ base: card, card: { ...card, id: /^row-/.test(card.id) ? crypto.randomUUID() : card.id, value: price.cents * card.quantity, valuedOn: today() } });
   }

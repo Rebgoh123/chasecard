@@ -38,6 +38,8 @@ const refundRow = refund => row([refund.date, refund.amount / 100, refund.note, 
 const cell = value => value === null || value === '' ? {} : { userEnteredValue: typeof value === 'number' ? { numberValue: value } : { stringValue: String(value) } };
 const row = values => ({ values: values.map(cell) });
 function cardRow(card) {
+  // The stamp shares the Finish column, so Sheets made before stamps keep the same layout.
+  card = { ...card, finish: [card.finish, card.stamp].filter(Boolean).join(' · ') };
   return { values: COLUMNS.map(([key]) => FORMULAS[key] ? { userEnteredValue: { formulaValue: FORMULAS[key] } } : cell(MONEY.includes(key) && card[key] !== null ? card[key] / 100 : card[key])) };
 }
 const writeRow = (sheetId, data, index = null) => index === null
@@ -81,6 +83,7 @@ export function parseWorkbook(metadata, ranges) {
   for (const [index, values] of tables.Cards.entries()) {
     const raw = Object.fromEntries(COLUMNS.map(([key], column) => [key, values[column]]));
     if (!String(raw.name ?? '').trim()) continue;
+    [raw.finish, raw.stamp = ''] = String(raw.finish ?? '').split('·');
     let readable = true;
     for (const key of MONEY) { raw[key] = toCents(raw[key]); if (Number.isNaN(raw[key])) { raw[key] = null; readable = false; } }
     if (raw.quantity !== undefined && raw.quantity !== '' && !(Number.isInteger(Number(raw.quantity)) && Number(raw.quantity) > 0)) readable = false;

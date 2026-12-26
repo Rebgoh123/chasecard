@@ -173,3 +173,11 @@ test('changes several cards in one save, including a delete and a retry', async 
   assert.deepEqual(names(await sheets.save(book.id, changes)), ['A', 'C2', 'D', 'E']);
   assert.equal(google.writes, writes);
 });
+test('keeps the stamp in the Finish column, and reads older rows without one', async () => {
+  const { google, sheets, book } = await setup(), stamped = card({ finish: 'Holo', stamp: 'Pokémon Center' }), plain = card({ finish: 'Double holo' });
+  const next = await sheets.save(book.id, [stamped, plain].map(item => ({ base: null, card: item })));
+  assert.deepEqual(next.cards, [stamped, plain]);
+  assert.deepEqual(google.tab('Cards').rows.slice(1).map(row => row[17].stringValue), ['Holo · Pokémon Center', 'Double holo']);
+  const edited = await sheets.save(book.id, [{ base: next.cards[0], card: { ...stamped, stamp: '' } }]);
+  assert.equal(edited.cards[0].stamp, ''); assert.equal(edited.cards[0].finish, 'Holo');
+});

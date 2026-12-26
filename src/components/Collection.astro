@@ -12,7 +12,7 @@ import Icon from './Icon.astro';
   <div id="feedback" class="cc-feedback" hidden><span id="feedback-text" role="status"></span><button id="feedback-close" type="button" aria-label="Dismiss message"><Icon name="close" /></button></div>
   <div id="list-tools">
     <div class="cc-filters">
-      <div class="cc-filter-search"><label for="filter-query">Search</label><input id="filter-query" type="search" placeholder="Name, set, number or grade" autocomplete="off" /></div>
+      <div class="cc-filter-search"><label for="filter-query">Search</label><input id="filter-query" type="search" placeholder="Name, number, grade, finish or stamp" autocomplete="off" /></div>
       <div><label for="filter-sort">Sort by</label><select id="filter-sort"><option value="recent">Last added</option><option value="value">Highest value</option><option value="gain">Biggest gain</option><option value="name">Name</option></select></div>
       <div><span id="status-label" class="field-label">Status</span><div class="cc-status-filters" role="group" aria-labelledby="status-label"><button type="button" data-status="All" aria-pressed="false">All</button><button type="button" data-status="Holding" aria-pressed="true">Holding</button><button type="button" data-status="At grading" aria-pressed="false">At grading</button><button type="button" data-status="Pending sale" aria-pressed="false">Pending</button><button type="button" data-status="Sold" aria-pressed="false">Sold</button></div></div>
     </div>
@@ -25,8 +25,9 @@ import Icon from './Icon.astro';
     <button class="cc-card-open" type="button" data-action="edit" data-edit>
       <span class="cc-art"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.500 2.600 5.600 6.100.700-4.500 4.200 1.200 6L12 17l-5.400 3 1.200-6L3.300 9.800l6.100-.7Z" /></svg><img alt="" loading="lazy" referrerpolicy="no-referrer" hidden /><span class="cc-status-tag" hidden></span></span>
       <span class="cc-grade" hidden></span>
-      <strong class="cc-card-name"></strong><small class="cc-card-set"></small>
+      <strong class="cc-card-name"></strong><small class="cc-card-set"></small><span class="cc-tags"></span>
     </button>
+    <div class="cc-find-picture" hidden><button type="button" data-action="find" data-edit><Icon name="search" />Find picture</button></div>
     <div class="cc-card-money"><div><strong data-part="value"></strong><small data-part="gain"></small></div><small data-part="cost"></small></div>
     <div class="cc-card-actions"><button class="cc-text-button cc-icon-only" type="button" data-action="sell" data-edit><Icon name="sell" /></button><button class="cc-text-button cc-icon-only" type="button" data-action="share"><Icon name="send" /></button><button class="cc-text-button cc-icon-only cc-danger-text" type="button" data-action="delete" data-edit><Icon name="trash" /></button></div>
   </li></template>
