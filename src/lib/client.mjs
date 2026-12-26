@@ -3,7 +3,7 @@ import { finishesOf, getCard, getRates, marketPrice, searchCards, setNames } fro
 import { clearSession, loadDevice, loadSession, saveDevice, saveSession } from './storage.mjs';
 import { CardSheets } from './sheets.mjs';
 import { chooseSheet, prepareGoogle, preparePicker } from './google.mjs';
-import { DEFAULT_TEMPLATE, cardMessage, whatsappUrl } from './message.mjs';
+import { DEFAULT_TEMPLATE, cardMessage } from './message.mjs';
 import { markCopies, readOldSheet } from './migrate.mjs';
 import { capturePhoto, resizePhoto } from './photos.mjs';
 import { drawChart } from './chart.mjs';
@@ -131,7 +131,7 @@ function cardTile(card) {
   item.title = card.notes;
   for (const button of item.querySelectorAll('button')) {
     button.dataset.id = card.id;
-    const label = { edit: 'Edit', sell: 'Mark sold', share: 'Send on WhatsApp', delete: 'Delete' }[button.dataset.action];
+    const label = { edit: 'Edit', sell: 'Mark sold', share: 'Share', delete: 'Delete' }[button.dataset.action];
     button.setAttribute('aria-label', button.dataset.action === 'edit' ? `Edit ${card.name}${isGraded(card) ? `, ${gradeLabel(card)}` : ''}, ${card.status}` : `${label}: ${card.name}`);
     if (button.dataset.action !== 'edit') button.title = label;
     if (button.dataset.action === 'sell' && sold) button.style.visibility = 'hidden';
@@ -417,16 +417,17 @@ $('take-photo').addEventListener('click', async () => {
 $('camera-capture').addEventListener('click', () => { const shot = capturePhoto($('camera-video')), session = editing; void addPhoto(session, shot).then(() => $('camera-dialog').close()); });
 $('camera-dialog').addEventListener('close', () => { camera?.getTracks().forEach(track => track.stop()); camera = null; $('camera-video').srcObject = null; });
 
-/* ---------- WhatsApp ---------- */
+/* ---------- Sharing ---------- */
 const savedTemplate = () => (workbook ? workbook.message : device.message) || DEFAULT_TEMPLATE;
 const shareStatus = message => { $('share-status').textContent = message; };
 const canShareFiles = files => { try { return !!navigator.canShare?.({ files }); } catch { return false; } };
 function openShare(card) {
   const session = sharing = { card, file: null, png: null };
   $('template-text').value = savedTemplate(); $('share-message').value = cardMessage(card, savedTemplate());
-  $('share-template').open = false; $('share-error').hidden = true; $('share-native').hidden = true; $('share-image').hidden = true;
+  $('share-template').open = false; $('share-error').hidden = true; $('share-picture').hidden = true; $('share-image').hidden = true;
+  $('share-native').hidden = !!card.image || !navigator.share;
   $('share-help').textContent = holdingValue(card) === null && !isSold(card) ? 'This card has no value yet, so type a price if you want one. What you paid and your notes are not included.' : 'Check the price before you send: it uses the value you saved. What you paid and your notes are not included.';
-  shareStatus(card.image ? 'Getting the picture ready…' : 'This card has no picture, so only the message is sent. Click the card to add a photo.');
+  shareStatus(card.image ? 'Getting the picture ready…' : 'This card has no picture, so only the message is shared. Click the card to add a photo.');
   $('share-dialog').showModal(); render();
   if (card.image) void preparePicture(session);
 }
@@ -440,22 +441,20 @@ async function preparePicture(session) {
     if (session !== sharing) return;
     session.file = new File([jpg], `${name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'card'}.jpg`, { type: 'image/jpeg' }); session.png = png;
     session.url = URL.createObjectURL(jpg); $('share-image').src = session.url; $('share-image').hidden = false;
-    $('share-native').hidden = !canShareFiles([session.file]);
-    shareStatus($('share-native').hidden ? 'Open WhatsApp also copies the picture, so you can paste it into the chat.' : 'Share… sends the picture and message together. Open WhatsApp copies the picture for you to paste.');
-  } catch { if (session === sharing) shareStatus('The picture could not be loaded, so only the message is sent.'); }
+    const together = canShareFiles([session.file]);
+    $('share-native').hidden = !together; $('share-picture').hidden = together;
+    shareStatus(together ? 'Share… sends the picture and message together.' : 'Copy the message and picture, then paste them into your chat.');
+  } catch { if (session === sharing) { $('share-native').hidden = !navigator.share; shareStatus('The picture could not be loaded, so only the message is shared.'); } }
 }
 $('share-dialog').addEventListener('close', () => { if (sharing?.url) URL.revokeObjectURL(sharing.url); sharing = null; });
-$('share-whatsapp').addEventListener('click', async () => {
-  const { png } = sharing, url = whatsappUrl($('share-message').value);
-  let copied = false;
-  if (png) try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]); copied = true; } catch { /* The message still opens. */ }
-  const opened = window.open(url, '_blank');
-  if (opened) opened.opener = null;
-  shareStatus(!opened ? 'Your browser blocked the new tab. Allow pop-ups for this page, then try again.' : copied ? 'Picture copied. Choose a chat in WhatsApp, then paste it there (⌘V or Ctrl+V).' : png ? 'The picture could not be copied. Your message is ready in WhatsApp.' : 'Your message is ready in WhatsApp. Choose a chat to send it.');
+$('share-picture').addEventListener('click', async () => {
+  try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': sharing.png })]); shareStatus('Picture copied. Paste it into your chat.'); }
+  catch { shareStatus('The picture could not be copied.'); }
 });
 $('share-native').addEventListener('click', async () => {
-  try { await navigator.share({ files: [sharing.file], text: $('share-message').value }); shareStatus('Share menu closed.'); }
-  catch (error) { shareStatus(error.name === 'AbortError' ? 'Sharing cancelled.' : 'Sharing was not available. Use Open WhatsApp instead.'); }
+  const { file } = sharing;
+  try { await navigator.share({ ...(file ? { files: [file] } : {}), text: $('share-message').value }); shareStatus('Share menu closed.'); }
+  catch (error) { shareStatus(error.name === 'AbortError' ? 'Sharing cancelled.' : 'Sharing was not available. Use Copy message instead.'); }
 });
 $('share-copy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText($('share-message').value); shareStatus('Message copied.'); }

@@ -9,7 +9,7 @@ Track your trading cards, what they cost and what they are worth, saved to your 
 - **Sales:** sold price, selling fees, realized profit and ROI.
 - **Summary:** current investment, holding cost and value, sales, pending sales, and WN refunds / cashback.
 - **Photos:** take or choose a photo for any card, kept in your own Google Drive.
-- **WhatsApp:** send a card's details and picture with your own message.
+- **Sharing:** send a card's details and picture with your own message.
 - **History:** a chart of your collection's value against what it cost.
 
 ## Get started
@@ -44,6 +44,6 @@ Run `npm test` and `npm run build` to check changes. See [Run and host your own 
 
 ## Source guide
 
-`src/components/` holds the screens and `src/lib/client.mjs` connects them. In `src/lib/`: `cards.mjs` has the cost and profit rules, `prices.mjs` finds cards and prices, `sheets.mjs` reads and saves the Sheet and photos, `migrate.mjs` reads an older Sheet, `message.mjs` writes the WhatsApp message, `photos.mjs` prepares pictures, `google.mjs` handles sign-in, `storage.mjs` handles this browser's storage and `chart.mjs` draws the chart.
+`src/components/` holds the screens and `src/lib/client.mjs` connects them. In `src/lib/`: `cards.mjs` has the cost and profit rules, `prices.mjs` finds cards and prices, `sheets.mjs` reads and saves the Sheet and photos, `migrate.mjs` reads an older Sheet, `message.mjs` writes the message for sharing a card, `photos.mjs` prepares pictures, `google.mjs` handles sign-in, `storage.mjs` handles this browser's storage and `chart.mjs` draws the chart.
 
 Not affiliated with Nintendo, Creatures, GAME FREAK or The Pokémon Company. [MIT license](LICENSE)

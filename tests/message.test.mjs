@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeCard } from '../src/lib/cards.mjs';
-import { cardMessage, whatsappUrl } from '../src/lib/message.mjs';
+import { cardMessage } from '../src/lib/message.mjs';
 
 const card = values => normalizeCard({ name: 'Pikachu', ...values });
 test('the message includes known details and never what was paid', () => {
@@ -12,5 +12,4 @@ test('the message includes known details and never what was paid', () => {
 });
 test('custom messages keep unknown fields, card braces and blank lines', () => {
   assert.equal(cardMessage(card({ name: '{price} & co', value: 100 }), 'Selling {name} ({grade}) today\n\n{set}\n{cost} {toString} {notes}\nThanks'), 'Selling {price} & co today\n\n{cost} {toString} {notes}\nThanks');
-  assert.equal(whatsappUrl('A & B\n+1'), 'https://wa.me/?text=A%20%26%20B%0A%2B1');
 });

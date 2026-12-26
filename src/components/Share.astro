@@ -9,7 +9,7 @@ import { MAX_TEMPLATE, MESSAGE_FIELDS } from '../lib/message.mjs';
   <div class="sheet-actions"><button class="cc-button" type="button" data-close>Cancel</button><button id="camera-capture" class="cc-button cc-primary" type="button"><Icon name="camera" />Take photo</button></div>
 </dialog>
 <dialog id="share-dialog" class="cc-dialog cc-share-dialog" aria-labelledby="share-heading">
-  <div class="cc-title-row"><h2 id="share-heading">Send on WhatsApp</h2><button class="cc-text-button cc-icon-only" type="button" data-close aria-label="Close"><Icon name="close" /></button></div>
+  <div class="cc-title-row"><h2 id="share-heading">Share card</h2><button class="cc-text-button cc-icon-only" type="button" data-close aria-label="Close"><Icon name="close" /></button></div>
   <div class="cc-share-body"><img id="share-image" alt="" hidden />
     <div><label for="share-message">Message</label><textarea id="share-message" rows="9"></textarea><p id="share-help" class="field-help"></p></div>
   </div>
@@ -21,5 +21,5 @@ import { MAX_TEMPLATE, MESSAGE_FIELDS } from '../lib/message.mjs';
   </details>
   <div id="share-error" class="notice" role="alert" hidden><span></span><button class="cc-text-button" type="button" data-reconnect hidden>Reconnect Google</button></div>
   <p id="share-status" class="field-help" role="status"></p>
-  <div class="sheet-actions"><button id="share-copy" class="cc-button" type="button">Copy message</button><button id="share-native" class="cc-button" type="button" hidden>Share…</button><button id="share-whatsapp" class="cc-button cc-primary" type="button"><Icon name="send" />Open WhatsApp</button></div>
+  <div class="sheet-actions"><button id="share-copy" class="cc-button" type="button">Copy message</button><button id="share-picture" class="cc-button" type="button" hidden>Copy picture</button><button id="share-native" class="cc-button cc-primary" type="button" hidden><Icon name="send" />Share…</button></div>
 </dialog>

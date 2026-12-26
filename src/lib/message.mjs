@@ -36,5 +36,3 @@ export function cardMessage(card, template) {
   });
   return lines.join('\n').trim();
 }
-/** Opens WhatsApp with the message typed in. The person picks the chat and sends it. */
-export const whatsappUrl = message => `https://wa.me/?text=${encodeURIComponent(message)}`;
