@@ -4,7 +4,9 @@ export const FINISHES = ['Normal', 'Holo', 'Unlimited holo', 'Double holo', 'Rev
 /** Stamps to choose from for any card. The card database adds the ones it knows for a linked card. */
 export const STAMPED = 'Stamped', STAMPS = [STAMPED, 'Prerelease', 'Staff', 'Pokémon Center'];
 /** English cards have no language saved, so cards from before languages were added count as English. */
-export const LANGUAGES = ['Japanese', 'Indonesian'];
+export const LANGUAGES = ['Japanese', 'Indonesian', 'Chinese', 'Korean'];
+/** The card database has no prices of its own for these, and can repeat the Japanese card's price on them. */
+export const UNPRICED_LANGUAGES = ['Indonesian', 'Chinese', 'Korean'];
 /** From best to worst. Blank means it was not entered. */
 export const CONDITIONS = { NM: 'Near mint', LP: 'Lightly played', MP: 'Moderately played', HP: 'Heavily played', DMG: 'Damaged' };
 export const MARKET = 'Market', MANUAL = 'Manual';

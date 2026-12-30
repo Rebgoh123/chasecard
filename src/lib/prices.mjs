@@ -1,6 +1,8 @@
 // TCGdex supplies card details and daily market prices; Frankfurter supplies exchange rates. Neither needs a key.
-import { LANGUAGES } from './cards.mjs';
+import { UNPRICED_LANGUAGES } from './cards.mjs';
 
+// The database has few Chinese or Korean cards, and no pictures of them, so those are typed in.
+const SEARCHED = ['Japanese', 'Indonesian'];
 const CARDS = (language = '') => `https://api.tcgdex.net/v2/${{ Japanese: 'ja', Indonesian: 'id' }[language] || 'en'}`;
 const RATES = 'https://api.frankfurter.dev/v2/rates?base=SGD&quotes=USD,EUR';
 
@@ -74,7 +76,7 @@ async function searchOther(query, language, fetcher) {
 }
 /** Every language at once. They take turns, cards with a picture first, so no language is buried under another. */
 export async function searchAll(query, fetcher = fetch) {
-  const found = await Promise.all([searchCards(query, fetcher), ...LANGUAGES.map(language => searchOther(query, language, fetcher).catch(() => []))]);
+  const found = await Promise.all([searchCards(query, fetcher), ...SEARCHED.map(language => searchOther(query, language, fetcher).catch(() => []))]);
   const turns = keep => { const lists = found.map(results => results.filter(keep)); return Array.from({ length: Math.max(...lists.map(results => results.length)) }, (_, index) => lists.map(results => results[index])).flat().filter(Boolean); };
   return [...turns(result => result.image), ...turns(result => !result.image)];
 }
@@ -181,8 +183,7 @@ const TCGPLAYER = { Normal: ['normal', 'unlimited'], Holo: ['holofoil', 'unlimit
 /** One ungraded copy, in SGD cents. A different finish or stamp is never used as a stand-in. */
 export function marketPrice(card, finish, rates, stamp = '') {
   if (UNPRICED.includes(finish)) return null;
-  // The database repeats the Japanese card's price on the Indonesian one.
-  if (card.language === 'Indonesian') return null;
+  if (UNPRICED_LANGUAGES.includes(card.language)) return null;
   // Japanese sets can have several reverse holos, such as Poké Ball and Master Ball, at very different prices.
   if (card.language === 'Japanese' && finish === 'Reverse holo' && (card.variants_detailed || []).some(variant => variant.type === 'reverse' && variant.foil)) return null;
   const pricing = stamp ? stampedPricing(card, finish, stamp) : card.pricing || {};
