@@ -101,9 +101,9 @@ test('English names match Japanese ones', () => {
   assert.ok(hasTerm('ミュウex', mew)); assert.ok(!hasTerm('ミュウツー', mew)); assert.ok(hasTerm('リザードンex', ex)); assert.ok(!hasTerm('リザードンV', ex));
   for (const [japanese, english] of [['リザードンex', 'Charizard ex'], ['レシラム&リザードンGX', 'Reshiram & Charizard GX'], ['メガリザードンXex', 'Mega Charizard X ex'], ['ナンジャモ', 'ナンジャモ']]) assert.equal(englishName(japanese), english);
 });
-test('never prices an Indonesian card as a Japanese one, or mixes Japanese reverse holos', () => {
+test('never prices an Indonesian, Chinese or Korean card as a Japanese one, or mixes Japanese reverse holos', () => {
   const priced = { variants: { normal: true, reverse: true }, variants_detailed: [{ type: 'normal' }, { type: 'reverse', foil: 'pokeball' }], pricing: { cardmarket: { trend: 9, 'trend-holo': 2 } } };
-  assert.equal(marketPrice({ ...priced, language: 'Indonesian' }, 'Normal', rates), null);
+  for (const language of ['Indonesian', 'Chinese', 'Korean']) assert.equal(marketPrice({ ...priced, language }, 'Normal', rates), null);
   assert.equal(marketPrice({ ...priced, language: 'Japanese' }, 'Reverse holo', rates), null);
   assert.deepEqual(marketPrice({ ...priced, language: 'Japanese' }, 'Normal', rates), { cents: 1800, source: 'Cardmarket' });
 });

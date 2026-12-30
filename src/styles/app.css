@@ -265,6 +265,8 @@ body { margin:0; }
 .card-app .cc-flag { flex:none; align-self:center; width:22px; height:15px; border-radius:3px; box-shadow:0 0 0 1px #cfd3e2; forced-color-adjust:none; }
 .card-app .cc-flag[data-language=Japanese] { background:radial-gradient(circle,#bc002d 4.2px,#fff 4.8px); }
 .card-app .cc-flag[data-language=Indonesian] { background:linear-gradient(#ce1126 50%,#fff 50%); }
+.card-app .cc-flag[data-language=Chinese] { background:url(/flags/chinese.svg) center/100% 100%; }
+.card-app .cc-flag[data-language=Korean] { background:url(/flags/korean.svg) center/100% 100%; }
 .card-app .cc-chip[data-kind=finish] { background:#efe6fd; color:#5b2fa8; }
 .card-app .cc-chip[data-kind=stamp] { background:#ffe8d9; color:#8a3a0b; }
 .card-app .cc-card-money { margin-top:auto; padding-top:6px; font-variant-numeric:tabular-nums; }

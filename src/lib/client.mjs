@@ -1,4 +1,4 @@
-import { CONDITIONS, MANUAL, MARKET, STAMPS, filterCards, filterChoices, fromCents, gradeLabel, holdingValue, isGraded, isPending, isPhoto, isSold, money, normalizeCard, normalizeRefund, percent, profit, roi, signedMoney, snapshot, stampLabel, summarize, toCents, today, totalCost, upsertHistory, validateCard } from './cards.mjs';
+import { CONDITIONS, MANUAL, MARKET, STAMPS, UNPRICED_LANGUAGES, filterCards, filterChoices, fromCents, gradeLabel, holdingValue, isGraded, isPending, isPhoto, isSold, money, normalizeCard, normalizeRefund, percent, profit, roi, signedMoney, snapshot, stampLabel, summarize, toCents, today, totalCost, upsertHistory, validateCard } from './cards.mjs';
 import { cardKey, findCards, finishesOf, getCard, getRates, lookupQueries, marketPrice, matchVersion, setNames, stampsOf, versionDetails, versionsOf } from './prices.mjs';
 import { clearSession, loadDevice, loadSession, saveDevice, saveSession } from './storage.mjs';
 import { sheetDetails, sheetMenu, showSheetChoices } from 'sheet-connect';
@@ -361,7 +361,7 @@ function readForm() {
   const card = normalizeCard({ ...raw, ...editing.linked, ...(editing.photo ? { image: editing.photo.image } : {}), id: editing.id, valueSource: source, valuedOn });
   return { card, errors: [...errors, ...validateCard(card)] };
 }
-const NO_INDONESIAN_PRICE = 'There is no market price for Indonesian cards. Type in what yours is worth.';
+const noPriceFor = language => `There is no market price for ${language} cards. Type in what yours is worth.`;
 function updateForm() {
   if (!editing) return;
   const { card } = readForm(), preview = card || normalizeCard({ ...Object.fromEntries(AMOUNTS.map(key => [key, toCents($(`f-${key}`).value) || null])), name: 'new', status: $('f-status').value });
@@ -374,10 +374,10 @@ function updateForm() {
   $('form-total').textContent = money(totalCost(preview));
   const gain = profit(preview), rate = roi(preview);
   $('form-profit').textContent = !sold || gain === null ? '—' : `${signedMoney(gain)}${rate === null ? '' : ` (${percent(rate)})`}`;
-  const priced = $('f-language').value !== 'Indonesian';
+  const language = $('f-language').value, priced = !UNPRICED_LANGUAGES.includes(language);
   $('use-market').hidden = !linked || graded || !priced;
   $('value-help').textContent = graded ? 'Market prices are for ungraded cards, so enter your own estimate for this grade.'
-    : linked && !priced ? NO_INDONESIAN_PRICE : editing.priceNote || (linked ? 'Use the market price to keep this updated, or type your own estimate.' : 'Type your own estimate, or find the card above to use its market price.');
+    : !priced ? noPriceFor(language) : editing.priceNote || (linked ? 'Use the market price to keep this updated, or type your own estimate.' : 'Type your own estimate, or find the card above to use its market price.');
   $('linked-card').hidden = !linked || editing.selling;
   const picture = $('photo-image');
   if (editing.photo?.url) { picture.removeAttribute('srcset'); picture.src = editing.photo.url; picture.hidden = false; }
@@ -519,7 +519,7 @@ async function applyMarket() {
     } else {
       // Never leave another finish's market price behind. An amount the person typed stays.
       if (session.source === MARKET && $('f-value').value === session.valueText) $('f-value').value = session.valueText = '';
-      session.priceNote = session.details.language === 'Indonesian' ? NO_INDONESIAN_PRICE : `No market price for the ${stamp ? 'stamped ' : ''}${finish.toLowerCase()} version. Type your own estimate.`;
+      session.priceNote = UNPRICED_LANGUAGES.includes(session.details.language) ? noPriceFor(session.details.language) : `No market price for the ${stamp ? 'stamped ' : ''}${finish.toLowerCase()} version. Type your own estimate.`;
     }
   } catch (error) { session.priceNote = error.message; }
   finally { if (session === editing) { $('use-market').disabled = false; updateForm(); } }
